@@ -57,6 +57,12 @@ def test_roles_and_recovery(site):
     assert len(teacher.get("/api/state").json()["students"]) == 1
     assert teacher.post("/api/restore",json={"students":[],"stageGroups":{}}).is_success
     assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
+    root_id = teacher.get("/api/session").json()["userId"]
+    assert helper.delete(f"/api/team/{hid}").status_code == 403
+    assert teacher.delete(f"/api/team/{root_id}").status_code == 404
+    assert teacher.delete(f"/api/team/{hid}").is_success
+    assert helper.get("/api/session").status_code == 401
+    assert helper.post("/api/login", json={"identifier": "helper", "password": password}).status_code == 401
     assert teacher.post("/api/logout").is_success
     assert teacher.get("/api/state").status_code == 401
 

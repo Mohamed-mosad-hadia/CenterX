@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ASSISTANT_ASSIGNABLE_PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '../../config/staticFrontendData.js';
-import { createAssistant, listTeamUsers, updateAssistantPermissions } from '../../services/teamService.js';
+import { createAssistant, deleteAssistant, listTeamUsers, updateAssistantPermissions } from '../../services/teamService.js';
 import Icon from '../common/Icon.jsx';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
@@ -19,6 +19,7 @@ export default function TeamManager({ open, onClose, notify }) {
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
 
   useEffect(() => { if (open) listTeamUsers().then(setUsers).catch(e => setError(e.message)); }, [open]);
 
@@ -63,6 +64,20 @@ export default function TeamManager({ open, onClose, notify }) {
     }
   }
 
+  async function removeAssistant(user) {
+    if (deleting || !window.confirm(`هل تريد حذف حساب المساعد "${user.name}"؟ سيتم إنهاء جلسات دخوله.`)) return;
+    setDeleting(user.id);
+    try {
+      await deleteAssistant(user.id);
+      setUsers(current => current.filter(item => item.id !== user.id));
+      notify?.('تم حذف حساب المساعد');
+    } catch (error) {
+      notify?.(error.message || 'تعذر حذف حساب المساعد', 'error');
+    } finally {
+      setDeleting(null);
+    }
+  }
+
   return <Modal open={open} onClose={onClose} title="إدارة المساعدين والصلاحيات" subtitle="إنشاء حسابات المساعدين وتحديد ما يمكنهم الوصول إليه" size="xl" footer={<Button onClick={onClose}>إغلاق</Button>}>
     <div className="team-manager">
       <form className="assistant-form" onSubmit={submit}>
@@ -78,6 +93,9 @@ export default function TeamManager({ open, onClose, notify }) {
         <header><span><Icon name="user" size={19} /></span><div><h3>{user.name}</h3><small dir="ltr">@{user.username}</small></div><b className={`role-chip role-chip--${user.role}`}>{user.role === ROLES.ROOT ? 'المدرس / Root' : 'مساعد'}</b></header>
         <div className="permission-list">{(user.permissions || ROLE_PERMISSIONS[user.role]).map((permission) => <span key={permission}><Icon name="check" size={12} />{permissionLabels[permission] || permission}</span>)}</div>
         {user.role === ROLES.ASSISTANT && <label className="delete-permission-toggle"><input type="checkbox" checked={(user.permissions || []).includes('students.delete')} onChange={(event) => toggleDeletePermission(user, event.target.checked)} /><span><b>السماح بحذف الطلاب</b><small>صلاحية حساسة — تظهر زر الحذف لهذا المساعد فقط</small></span></label>}
+        {user.role === ROLES.ASSISTANT && <Button variant="danger" disabled={Boolean(deleting)} onClick={() => removeAssistant(user)}>
+          {deleting === user.id ? 'جارٍ الحذف…' : 'حذف حساب المساعد'}
+        </Button>}
       </article>)}</div>
     </div>
   </Modal>;
