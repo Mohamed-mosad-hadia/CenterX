@@ -205,13 +205,26 @@ def save_profile(conn,data,uid,actor,creating):
     fields = data.model_dump(exclude={"username","password","name","lectureTitles"})
     if fields["lastCall"]:
         try: date.fromisoformat(fields["lastCall"])
-        except ValueError: raise HTTPException(422,"تاريخ غير صالح")
-    for phone in (data.studentPhone,data.parentPhone):
-        if phone and not re.fullmatch(r"[+\d ()-]{7,20}",phone):
-            raise HTTPException(422,"رقم الهاتف غير صالح")
-    account = dict(name=data.name, username=username(data.username))
+        except ValueError:
+            raise HTTPException(422, {"field":"lastCall","message":"تاريخ آخر اتصال غير صالح."})
+    for field in ("studentPhone", "parentPhone"):
+        phone = fields[field].strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
+        phone = re.sub(r"[ ()\t-]", "", phone)
+        if phone.startswith("00"):
+            phone = "+" + phone[2:]
+        pattern = r"\+201[0125][0-9]{8}" if phone.startswith("+20") else r"01[0125][0-9]{8}|\+[1-9][0-9]{7,14}"
+        if fields[field].strip() and not re.fullmatch(pattern, phone):
+            raise HTTPException(422, {"field":field,"message":"اكتب رقم موبايل كاملًا (11 رقمًا للرقم المصري)."})
+        fields[field] = phone
+    try:
+        account = dict(name=data.name, username=username(data.username))
+    except HTTPException as exc:
+        raise HTTPException(exc.status_code, {"field":"username","message":exc.detail}) from exc
     if creating or data.password:
-        account["secret"] = encode(data.password)
+        try:
+            account["secret"] = encode(data.password)
+        except HTTPException as exc:
+            raise HTTPException(exc.status_code, {"field":"password","message":exc.detail}) from exc
     titles = [s.strip() for s in re.split("[،,\n]", data.lectureTitles) if s.strip()]
     existing = list(conn.execute(select(lectures).where(lectures.c.student_id==uid)).mappings())
     old_titles = [row.title for row in existing]

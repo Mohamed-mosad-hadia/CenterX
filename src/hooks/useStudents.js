@@ -18,14 +18,18 @@ export function useStudents({notify}) {
   async function change(path,method,body,propagate=false) {
     try {
       await api(path,method,body);
-      await load();
-      notify('تم حفظ التغييرات');
-      return true;
     } catch (e) {
-      failed(e);
       if (propagate) throw e;
+      failed(e);
       return false;
     }
+    try {
+      await load();
+      notify('تم حفظ التغييرات');
+    } catch {
+      failed(new Error('تم الحفظ، لكن تعذر تحديث القائمة. أعد تحميل الصفحة لرؤية التغييرات.'));
+    }
+    return true;
   }
   const sid = id => '/students/'+encodeURIComponent(id);
   return {...data,loading,storageState,actions:{

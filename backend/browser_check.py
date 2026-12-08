@@ -49,7 +49,10 @@ def run(folder):
                     page.get_by_label("اسم الطالب بالكامل").fill(name)
                     page.get_by_label("اسم المستخدم").fill(login)
                     page.get_by_label("كلمة المرور الأولية").fill(password)
-                    page.get_by_label("رقم هاتف ولي الأمر").fill("01012345678")
+                    page.get_by_label("رقم هاتف ولي الأمر").fill("0101234567")
+                    page.get_by_role("button", name="حفظ البيانات", exact=True).click()
+                    expect(page.get_by_text("اكتب رقم موبايل ولي الأمر كاملًا", exact=False)).to_be_visible()
+                    page.get_by_label("رقم هاتف ولي الأمر").fill("٠١٠١٢٣٤٥٦٧٨")
                     page.get_by_role("button", name="حفظ البيانات", exact=True).click()
                     expect(page.locator(".student-card").filter(has_text=name)).to_be_visible()
 

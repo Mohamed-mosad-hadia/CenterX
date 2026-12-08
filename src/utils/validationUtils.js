@@ -1,5 +1,16 @@
 import { isUsernameTaken, normalizeUsername } from '../services/credentialService.js';
 
+export function normalizePhoneInput(value = '') {
+  return value.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15))
+    .replace(/[ ()\t-]/g, '').replace(/^00/, '+');
+}
+
+function isValidPhone(value) {
+  const phone = normalizePhoneInput(value);
+  if (phone.startsWith('+20')) return /^\+201[0125][0-9]{8}$/.test(phone);
+  return /^(?:01[0125][0-9]{8}|\+[1-9][0-9]{7,14})$/.test(phone);
+}
+
 export function validateStudent(student, { students = [], currentStudentId = '', hasCredentials = false } = {}) {
   const errors = {};
   const username = normalizeUsername(student.username);
@@ -26,11 +37,11 @@ export function validateStudent(student, { students = [], currentStudentId = '',
   } else if (password && (!/[\p{L}]/u.test(password) || !/\d/u.test(password))) {
     errors.password = 'كلمة المرور يجب أن تحتوي على حرف ورقم على الأقل';
   }
-  if (student.studentPhone && !/^[+\d\s()-]{7,20}$/.test(student.studentPhone)) {
-    errors.studentPhone = 'رقم الطالب غير صالح';
+  if (student.studentPhone && !isValidPhone(student.studentPhone)) {
+    errors.studentPhone = 'اكتب رقم موبايل الطالب كاملًا (11 رقمًا للرقم المصري).';
   }
-  if (student.parentPhone && !/^[+\d\s()-]{7,20}$/.test(student.parentPhone)) {
-    errors.parentPhone = 'رقم ولي الأمر غير صالح';
+  if (student.parentPhone && !isValidPhone(student.parentPhone)) {
+    errors.parentPhone = 'اكتب رقم موبايل ولي الأمر كاملًا (11 رقمًا للرقم المصري).';
   }
   return errors;
 }

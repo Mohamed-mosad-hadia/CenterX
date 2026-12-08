@@ -31,7 +31,13 @@ def test_roles_and_recovery(site):
     assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
     form = dict(name="Student One",username="one",password=password,stage="First",group="Group")
     uid = teacher.post("/api/students",json=form).json()["id"]
-    assert teacher.post("/api/students",json=form).status_code == 409
+    duplicate = teacher.post("/api/students",json=form)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"]["field"] == "username"
+    for field in ("studentPhone", "parentPhone"):
+        invalid = teacher.post("/api/students", json={**form, "username": "new.student", field: "0101234567"})
+        assert invalid.status_code == 422
+        assert invalid.json()["detail"]["field"] == field
     assert teacher.post("/api/groups",json={"stage":"First","name":"Group"}).is_success
     assert teacher.put("/api/groups",json={"stage":"First","name":"Group","newName":"Second"}).is_success
     lesson = teacher.post(f"/api/students/{uid}/lectures",json={"title":"A","dateStudied":"2026-12-08"}).json()["id"]

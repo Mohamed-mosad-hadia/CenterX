@@ -19,6 +19,8 @@ async def protect_requests(request:Request, call_next):
 
 @app.exception_handler(IntegrityError)
 async def conflict(request, error):
+    if "UNIQUE constraint failed: accounts.username" in str(error.orig):
+        return JSONResponse({"detail":{"field":"username","message":"اسم المستخدم مستخدم بالفعل. اختر اسم مستخدم آخر."}},status_code=409)
     return JSONResponse({"detail":"اسم أو معرّف مكرر، أو سجل غير موجود"},status_code=409)
 
 @app.get("/api/health")
