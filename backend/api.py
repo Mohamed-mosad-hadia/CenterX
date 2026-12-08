@@ -139,6 +139,26 @@ def permissions(uid:str,data:Permissions,conn=DB,user=Depends(require("team.mana
     conn.execute(users.update().where(cond).values(permissions=assistant_permissions(data.permissions)))
     return {"ok":True}
 
+@api.delete("/team/{uid}")
+def delete_assistant(uid: str, conn=DB, user=Depends(require("team.manage"))):
+    if user.role != "root":
+        raise HTTPException(403, "ليس لديك صلاحية حذف المساعدين")
+    result = conn.execute(users.delete().where(users.c.id == uid, users.c.role == "assistant"))
+    if result.rowcount != 1:
+        raise HTTPException(404, "حساب المساعد غير موجود")
+    return {"ok": True}
+
+
+@api.delete("/team/{uid}")
+def delete_assistant(uid: str, conn=DB, user=Depends(require("team.manage"))):
+    if user.role != "root":
+        raise HTTPException(403, "ليس لديك صلاحية حذف المساعدين")
+    result = conn.execute(users.delete().where(users.c.id == uid, users.c.role == "assistant"))
+    if result.rowcount != 1:
+        raise HTTPException(404, "حساب المساعد غير موجود")
+    return {"ok": True}
+
+
 def save_profile(conn,data,uid,actor,creating):
     fields = data.model_dump(exclude={"username","password","name","lectureTitles"})
     if fields["lastCall"]:
