@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 from sqlalchemy import (create_engine, event, MetaData, Table, Column, String,
-                        Integer, JSON, ForeignKey, UniqueConstraint)
+                        Integer, Boolean, JSON, ForeignKey, UniqueConstraint)
 
 path = Path(os.environ.get("TRACKER_DB", Path(__file__).with_name("tracker.sqlite3"))).resolve()
 engine = create_engine("sqlite:///" + path.as_posix(), connect_args={"timeout": 10})
@@ -30,6 +30,10 @@ students = Table("students", schema, Column("id", String, ForeignKey("accounts.i
 groups = Table("groups", schema, key(), Column("stage", String, nullable=False),
                Column("name", String, nullable=False), UniqueConstraint("stage","name"))
 lectures = Table("lectures", schema, key(), parent("student_id", "students.id"),
-                 Column("title", String, nullable=False), Column("dateStudied", String, nullable=False))
+                 Column("title", String, nullable=False), Column("dateStudied", String, nullable=False), Column("attendance", Boolean))
 comments = Table("comments", schema, key(), parent("lecture_id", "lectures.id"),
                  Column("text", String, nullable=False), Column("date", String, nullable=False))
+
+payments = Table("payments", schema, key(), parent("student_id", "students.id"),
+                 Column("date", String, nullable=False), Column("amount_minor", Integer, nullable=False),
+                 Column("notes", String, nullable=False))

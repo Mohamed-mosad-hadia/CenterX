@@ -5,9 +5,9 @@ from uuid import uuid4
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from .api import api, DB, Name, public_students, group_map
+from .api import api, DB, Name, public_students, group_map, student_payments
 from .auth import require, username
-from .db import users, students, groups, lectures, comments
+from .db import users, students, groups, lectures, comments, payments
 
 class SavedNote(BaseModel):
     text: str
@@ -16,7 +16,13 @@ class SavedNote(BaseModel):
 class SavedLecture(BaseModel):
     title: Name
     dateStudied: str = ""
+    attendance: bool | None = None
     comments: list[SavedNote] = Field(default_factory=list)
+
+class SavedPayment(BaseModel):
+    date: date
+    amount_minor: int = Field(gt=0, le=9_999_999_999)
+    notes: str = Field("", max_length=500)
 
 class SavedStudent(BaseModel):
     id: str = Field(default_factory=lambda: uuid4().hex, min_length=1,max_length=128)
@@ -31,6 +37,7 @@ class SavedStudent(BaseModel):
     lectures: list[SavedLecture | Name] = Field(default_factory=list)
     credentials: dict | None = None
     verifier: str | None = None
+    payments: list[SavedPayment] = Field(default_factory=list)
 
 class Backup(BaseModel):
     students: list[SavedStudent]
@@ -42,6 +49,7 @@ def backup(conn=DB,user=Depends(require("data.backup.manage"))):
     secrets = dict(conn.execute(select(users.c.id,users.c.secret).where(users.c.role=="student")).all())
     for row in rows:
         row["verifier"] = secrets[row["id"]]
+        row["payments"] = student_payments(conn, row["id"])
     return {"version":"4","students":rows,"stageGroups":group_map(conn)}
 
 @api.post("/restore")
@@ -61,13 +69,16 @@ def restore(data:Backup | list[SavedStudent],conn=DB,user=Depends(require("data.
         if verifier != "disabled" and not re.fullmatch("[a-f0-9]{32}:[a-f0-9]{64}",verifier):
             raise HTTPException(422,"صيغة بيانات الحساب غير صالحة")
         conn.execute(users.insert().values(id=row.id,name=row.name,username=login,role="student",secret=verifier,permissions=["student.dashboard.view"]))
-        conn.execute(students.insert().values(**row.model_dump(exclude={"name","lectures","credentials","verifier"})))
+        conn.execute(students.insert().values(**row.model_dump(exclude={"name","lectures","credentials","verifier","payments"})))
         for item in row.lectures:
             lesson = SavedLecture(title=item) if isinstance(item,str) else item
             lid = uuid4().hex
-            conn.execute(lectures.insert().values(id=lid,student_id=row.id,title=lesson.title,dateStudied=lesson.dateStudied))
+            conn.execute(lectures.insert().values(id=lid,student_id=row.id,title=lesson.title,dateStudied=lesson.dateStudied,attendance=lesson.attendance))
             for note in lesson.comments:
                 conn.execute(comments.insert().values(lecture_id=lid,**note.model_dump()))
+        for item in row.payments:
+            conn.execute(payments.insert().values(student_id=row.id, date=item.date.isoformat(),
+                         amount_minor=item.amount_minor, notes=item.notes))
     if data.stageGroups is not None:
         conn.execute(groups.delete())
         for stage,names in data.stageGroups.items():
