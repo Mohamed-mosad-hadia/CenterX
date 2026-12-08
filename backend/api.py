@@ -51,6 +51,7 @@ class Lesson(BaseModel):
     title: Name
     dateStudied: date
     attendance: bool | None = None
+    grade: int | None = Field(default=None, ge=0, le=100)
     initialComment: str = Field("", max_length=8000)
 
 class Note(BaseModel):
@@ -280,7 +281,7 @@ def put_comment(conn,lid,text):
 def lesson(uid:str,data:Lesson,conn=DB,user=Depends(require("lectures.manage"))):
     require_row(conn,students,students.c.id==uid)
     lid = uuid4().hex
-    conn.execute(lectures.insert().values(id=lid,student_id=uid,title=data.title,dateStudied=data.dateStudied.isoformat(), attendance=data.attendance))
+    conn.execute(lectures.insert().values(id=lid,student_id=uid,title=data.title,dateStudied=data.dateStudied.isoformat(), attendance=data.attendance, grade=data.grade))
     if data.initialComment.strip():
         put_comment(conn,lid,data.initialComment.strip())
     return {"id":lid}
@@ -321,6 +322,18 @@ def student_payments(conn, uid):
     query = select(payments.c.id, payments.c.date, payments.c.amount_minor, payments.c.notes).where(
         payments.c.student_id == uid).order_by(payments.c.date.desc())
     return [dict(item) for item in conn.execute(query).mappings()]
+
+
+class Grade(BaseModel):
+    grade: int | None = Field(ge=0, le=100)
+
+
+@api.put("/lectures/{lid}/grade")
+def update_grade(lid: str, data: Grade, conn=DB, user=Depends(require("lectures.manage"))):
+    condition = lectures.c.id == lid
+    require_row(conn, lectures, condition)
+    conn.execute(lectures.update().where(condition).values(grade=data.grade))
+    return {"ok": True}
 
 
 @api.delete("/lectures/{lid}")
@@ -364,12 +377,13 @@ def dashboard(conn=DB,user=Depends(require("student.dashboard.view"))):
     for note in conn.execute(query).mappings():
         notes.setdefault(note.lecture_id, []).append(note.text)
     records = [dict(id=item.id, title=item.title, date=item.dateStudied, attendance=item.attendance,
-                    grade=None, notes="\n".join(notes.get(item.id, []))) for item in lessons]
+                    grade=item.grade, notes="\n".join(notes.get(item.id, []))) for item in lessons]
     marked = [item for item in lessons if item.attendance is not None]
     present = sum(item.attendance is True for item in marked)
     paid = student_payments(conn, user.id)
+    grades = [item.grade for item in lessons if item.grade is not None]
     return dict(student=dict(id=user.id,name=user.name,phone=row.studentPhone,group={"name":row.group},
-                registrationDate=row.registrationDate), summary=dict(averageGrade=None,attendanceRate=(100 * present / len(marked) if marked else None),paidCount=len(paid),totalPayments=len(paid)),
+                registrationDate=row.registrationDate), summary=dict(averageGrade=(sum(grades) / len(grades) if grades else None),attendanceRate=(100 * present / len(marked) if marked else None),paidCount=len(paid),totalPayments=len(paid)),
                 progress=dict(completedLessons=sum(item.attendance is not False for item in lessons),totalLessons=None,streakDays=None),
                 nextSession=None,announcement=None,teacher=dict(name=teacher,whatsappNumber=os.getenv("TRACKER_TEACHER_PHONE","")),
                 records=records,payments=paid)

@@ -17,6 +17,7 @@ class SavedLecture(BaseModel):
     title: Name
     dateStudied: str = ""
     attendance: bool | None = None
+    grade: int | None = Field(default=None, ge=0, le=100)
     comments: list[SavedNote] = Field(default_factory=list)
 
 class SavedPayment(BaseModel):
@@ -73,7 +74,7 @@ def restore(data:Backup | list[SavedStudent],conn=DB,user=Depends(require("data.
         for item in row.lectures:
             lesson = SavedLecture(title=item) if isinstance(item,str) else item
             lid = uuid4().hex
-            conn.execute(lectures.insert().values(id=lid,student_id=row.id,title=lesson.title,dateStudied=lesson.dateStudied,attendance=lesson.attendance))
+            conn.execute(lectures.insert().values(id=lid,student_id=row.id,title=lesson.title,dateStudied=lesson.dateStudied,attendance=lesson.attendance,grade=lesson.grade))
             for note in lesson.comments:
                 conn.execute(comments.insert().values(lecture_id=lid,**note.model_dump()))
         for item in row.payments:
