@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from .api import api, DB, Name, public_students, group_map, student_payments
+from .api import api, DB, Name, public_students, group_map, group_plans, student_payments
 from .auth import require, username
 from .db import users, students, groups, lectures, comments, payments
 
@@ -43,6 +43,7 @@ class SavedStudent(BaseModel):
 class Backup(BaseModel):
     students: list[SavedStudent]
     stageGroups: dict[str,list[Name]] | None = None
+    groupPlans: dict[str, dict[str, Annotated[int, Field(ge=1, le=1000)]]] = Field(default_factory=dict)
 
 @api.get("/backup")
 def backup(conn=DB,user=Depends(require("data.backup.manage"))):
@@ -51,7 +52,7 @@ def backup(conn=DB,user=Depends(require("data.backup.manage"))):
     for row in rows:
         row["verifier"] = secrets[row["id"]]
         row["payments"] = student_payments(conn, row["id"])
-    return {"version":"4","students":rows,"stageGroups":group_map(conn)}
+    return {"version":"4","students":rows,"stageGroups":group_map(conn),"groupPlans":group_plans(conn)}
 
 @api.post("/restore")
 def restore(data:Backup | list[SavedStudent],conn=DB,user=Depends(require("data.backup.manage"))):
@@ -84,5 +85,5 @@ def restore(data:Backup | list[SavedStudent],conn=DB,user=Depends(require("data.
         conn.execute(groups.delete())
         for stage,names in data.stageGroups.items():
             for name in names:
-                conn.execute(groups.insert().values(stage=stage,name=name))
+                conn.execute(groups.insert().values(stage=stage,name=name,planned_lessons=data.groupPlans.get(stage, {}).get(name)))
     return {"ok":True}

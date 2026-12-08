@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.js';
 import { useCallback,useEffect,useState } from 'react';
 import { api } from '../services/api.js';
 import { formatSaveTime,getLocalDateIso } from '../utils/dateUtils.js';
@@ -25,9 +26,9 @@ export function useStudents({notify}) {
     }
     try {
       await load();
-      notify('تم حفظ التغييرات');
+      notify(t('تم حفظ التغييرات'));
     } catch {
-      failed(new Error('تم الحفظ، لكن تعذر تحديث القائمة. أعد تحميل الصفحة لرؤية التغييرات.'));
+      failed(new Error(t('تم الحفظ، لكن تعذر تحديث القائمة. أعد تحميل الصفحة لرؤية التغييرات.')));
     }
     return true;
   }
@@ -42,11 +43,11 @@ export function useStudents({notify}) {
     deleteLecture:(_,id) => change('/lectures/'+encodeURIComponent(id),'DELETE'),
     addComment:(_,id,text) => change('/lectures/'+encodeURIComponent(id)+'/comments','POST',{text}),
     deleteComment:(_,lid,id) => change('/comments/'+encodeURIComponent(id),'DELETE'),
-    addGroup:(stage,name) => change('/groups','POST',{stage,name}),
-    renameGroup:(stage,name,newName) => change('/groups','PUT',{stage,name,newName}),
+    addGroup:(stage,name,plannedLessons) => change('/groups','POST',{stage,name,plannedLessons}),
+    renameGroup:(stage,name,newName,plannedLessons) => change('/groups','PUT',{stage,name,newName,plannedLessons}),
     deleteGroup:(stage,name) => change('/groups','DELETE',{stage,name}),
     importData:obj => change('/restore','POST',obj,true),
     resetData:() => change('/restore','POST',{students:[],stageGroups:{}}),
-    manualSave:() => load().then(() => notify('تم تحديث البيانات')).catch(failed)
+    manualSave:() => load().then(() => notify(t('تم تحديث البيانات'))).catch(failed)
   }};
 }

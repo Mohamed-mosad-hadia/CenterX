@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.js';
 import { useEffect, useState } from 'react';
 import { buildProgressReport, buildReportUrl } from '../../services/whatsappService.js';
 import Button from '../common/Button.jsx';
@@ -9,13 +10,13 @@ export default function WhatsAppReport({ student, onClose, notify }) {
 
   function launch() {
     const url = buildReportUrl(student, message);
-    if (!url) return notify('رقم هاتف ولي الأمر غير متاح أو غير صحيح', 'error');
+    if (!url) return notify(t("رقم هاتف ولي الأمر غير متاح أو غير صحيح"), 'error');
     window.open(url, '_blank', 'noopener,noreferrer');
     onClose();
-    notify('تم فتح واتساب وجاهز للإرسال!', 'success');
+    notify(t("تم فتح واتساب وجاهز للإرسال!"), 'success');
   }
 
-  return <Modal open={Boolean(student)} onClose={onClose} title="إرسال تقرير المتابعة لولي الأمر" tone="success" size="md" footer={<><Button onClick={onClose}>إلغاء</Button><Button variant="success" onClick={launch}>فتح واتساب الآن</Button></>}>
-    <div className="whatsapp-report"><p>يمكنك مراجعة التقرير وتعديله قبل فتح واتساب:</p><textarea rows="12" value={message} onChange={(event) => setMessage(event.target.value)} /><span>الرقم المستهدف: <b dir="ltr">{student?.parentPhone}</b></span></div>
+  return <Modal open={Boolean(student)} onClose={onClose} title={t("إرسال تقرير المتابعة لولي الأمر")} tone="success" size="md" footer={<><Button onClick={onClose}>{t("إلغاء")}</Button><Button variant="success" onClick={launch}>{t("فتح واتساب الآن")}</Button></>}>
+    <div className="whatsapp-report"><p>{t("يمكنك مراجعة التقرير وتعديله قبل فتح واتساب:")}</p><textarea rows="12" value={message} onChange={(event) => setMessage(event.target.value)} /><span>{t("الرقم المستهدف:")}<b dir="ltr">{student?.parentPhone}</b></span></div>
   </Modal>;
 }

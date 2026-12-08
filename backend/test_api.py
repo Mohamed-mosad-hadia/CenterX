@@ -28,7 +28,7 @@ def site(tmp_path, monkeypatch):
 def test_roles_and_recovery(site):
     login,password = site
     teacher = login()
-    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
+    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{},"groupPlans":{}}
     form = dict(name="Student One",username="one",password=password,stage="First",group="Group")
     uid = teacher.post("/api/students",json=form).json()["id"]
     duplicate = teacher.post("/api/students",json=form)
@@ -38,7 +38,7 @@ def test_roles_and_recovery(site):
         invalid = teacher.post("/api/students", json={**form, "username": "new.student", field: "0101234567"})
         assert invalid.status_code == 422
         assert invalid.json()["detail"]["field"] == field
-    assert teacher.post("/api/groups",json={"stage":"First","name":"Group"}).is_success
+    assert teacher.post("/api/groups",json={"stage":"First","name":"Group","plannedLessons":8}).is_success
     assert teacher.put("/api/groups",json={"stage":"First","name":"Group","newName":"Second"}).is_success
     lesson = teacher.post(f"/api/students/{uid}/lectures",json={"title":"A","dateStudied":"2026-12-08"}).json()["id"]
     assert teacher.post(f"/api/lectures/{lesson}/comments",json={"text":"Completed"}).is_success
@@ -47,6 +47,7 @@ def test_roles_and_recovery(site):
     dashboard = student.get("/api/dashboard").json()
     assert dashboard["student"]["id"] == uid
     assert dashboard["student"]["group"]["name"] == "Second"
+    assert dashboard["progress"]["totalLessons"] == 8
     assert dashboard["summary"]["attendanceRate"] is None and dashboard["progress"]["completedLessons"] == 1
     assert any(item["notes"] == "Completed" for item in dashboard["records"])
     assert teacher.put(f"/api/lectures/{lesson}/attendance",json={"attendance":False}).is_success
@@ -79,11 +80,12 @@ def test_roles_and_recovery(site):
     assert restored["student"]["id"] == uid
     assert restored["summary"]["attendanceRate"] == 50
     assert restored["summary"]["averageGrade"] == 0
+    assert restored["progress"]["totalLessons"] == 8
     assert restored["payments"][0]["amount_minor"] == 15050
     assert teacher.post("/api/restore",json={"students":backup["students"]*2}).status_code == 409
     assert len(teacher.get("/api/state").json()["students"]) == 1
-    assert teacher.post("/api/restore",json={"students":[],"stageGroups":{}}).is_success
-    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
+    assert teacher.post("/api/restore",json={"students":[],"stageGroups":{},"groupPlans":{}}).is_success
+    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{},"groupPlans":{}}
     profile = dict(name="Updated Helper", username="helper2", password="", permissions=[])
     assert helper.put(f"/api/team/{hid}/profile", json=profile).status_code == 403
     assert teacher.put(f"/api/team/{hid}/profile", json=profile).is_success

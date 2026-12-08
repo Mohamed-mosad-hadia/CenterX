@@ -55,7 +55,7 @@
 .teacher-contact-card a { display: inline-flex; width: 100%; min-height: 32px; align-items: center; justify-content: center; gap: 6px; align-self: end; border-radius: 9px; color: var(--emerald-700); background: var(--emerald-50); font-size: 8px; font-weight: 900; }
 .teacher-contact-card a:hover { background: #d1fae5; }
 .student-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin: 18px 0; }
-.student-summary-card { display: flex; align-items: center; gap: 14px; border: 1px solid var(--slate-100); border-radius: 17px; background: white; padding: 17px; box-shadow: var(--shadow-sm); transition: transform .2s, border-color .2s, box-shadow .2s; }
+.student-summary-card { display: flex; align-items: center; gap: 14px; border: var(--card-border); border-radius: 17px; background: white; padding: 17px; box-shadow: var(--card-shadow); transition: transform .2s, border-color .2s, box-shadow .2s; }
 .student-summary-card:hover { transform: translateY(-3px); border-color: var(--indigo-100); box-shadow: var(--shadow-md); }
 .student-summary-card > span { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; border-radius: 13px; }
 .student-summary-card > div { display: grid; gap: 3px; }
@@ -66,7 +66,7 @@
 .student-summary-card--warning > span { color: var(--amber-700); background: var(--amber-50); }
 .student-summary-card--purple > span { color: var(--purple-700); background: var(--purple-50); }
 .student-portal__content-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, .7fr); align-items: start; gap: 18px; }
-.student-dashboard-section { overflow: hidden; border: 1px solid var(--slate-100); border-radius: 18px; background: white; box-shadow: var(--shadow-sm); }
+.student-dashboard-section { overflow: hidden; border: var(--card-border); border-radius: 18px; background: white; box-shadow: var(--card-shadow); }
 .student-dashboard-section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--slate-100); padding: 15px 17px; }
 .student-dashboard-section > header > div:first-child { display: flex; align-items: center; gap: 8px; }
 .student-dashboard-section h2 { font-size: 13px; font-weight: 900; }

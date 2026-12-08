@@ -12,7 +12,7 @@
 .icon-button { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 9px; color: var(--slate-400); background: transparent; }
 .icon-button:hover { color: var(--slate-700); background: var(--slate-100); }
 .icon-button.danger:hover { color: var(--rose-600); background: var(--rose-50); }
-.stat-card { display: flex; min-width: 0; align-items: center; gap: 14px; border: var(--border); border-radius: var(--radius-lg); background: white; padding: 16px; box-shadow: var(--shadow-sm); }
+.stat-card { display: flex; min-width: 0; align-items: center; gap: 14px; border: var(--card-border); border-radius: var(--radius-lg); background: white; padding: 16px; box-shadow: var(--card-shadow); }
 .stat-card__icon { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border-radius: var(--radius); }
 .stat-card__icon--blue { color: var(--blue-600); background: var(--blue-50); }
 .stat-card__icon--success { color: var(--emerald-600); background: var(--emerald-50); }

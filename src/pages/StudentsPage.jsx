@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.js';
 import { useCallback, useMemo, useState } from 'react';
 import AppHeader from '../components/common/AppHeader.jsx';
 import ConfirmDialog from '../components/common/ConfirmDialog.jsx';
@@ -30,7 +31,7 @@ export default function StudentsPage({ session, onLogout }) {
     setToasts((current) => [...current, { id, message, type }]);
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), 3500);
   }, []);
-  const { students, stageGroups, loading, storageState, actions } = useStudents({ notify });
+  const { students, stageGroups, groupPlans, loading, storageState, actions } = useStudents({ notify });
   const filtering = useFilters(students, stageGroups);
   const [studentForm, setStudentForm] = useState({ open: false, id: null });
   const [paymentStudent, setPaymentStudent] = useState(null);
@@ -53,13 +54,13 @@ export default function StudentsPage({ session, onLogout }) {
     onLectures: can(PERMISSIONS.MANAGE_LECTURES) ? setLectureStudentId : undefined,
     onReport: can(PERMISSIONS.SEND_REPORTS) ? setReportStudentId : undefined,
     onEdit: can(PERMISSIONS.UPDATE_STUDENT) ? (id) => setStudentForm({ open: true, id }) : undefined,
-    onDelete: can(PERMISSIONS.DELETE_STUDENT) ? (student) => confirm('حذف الطالب', `هل أنت متأكد من رغبتك في حذف بيانات الطالب "${student.name}" نهائياً من النظام؟`, () => actions.deleteStudent(student.id)) : undefined,
+    onDelete: can(PERMISSIONS.DELETE_STUDENT) ? (student) => confirm(t("حذف الطالب"), t("هل أنت متأكد من رغبتك في حذف بيانات الطالب \"{}\" نهائياً من النظام؟", student.name), () => actions.deleteStudent(student.id)) : undefined,
   };
 
   async function exportCsv() {
-    if (!students.length) return notify('لا توجد بيانات طلاب لتصديرها', 'error');
+    if (!students.length) return notify(t("لا توجد بيانات طلاب لتصديرها"), 'error');
     try { downloadCsv(await api('/export')); } catch(e) { return notify(e.message,'error'); }
-    notify('تم تصدير ملف الإكسل (CSV) بنجاح!', 'success');
+    notify(t("تم تصدير ملف الإكسل (CSV) بنجاح!"), 'success');
   }
 
   async function importBackup(text) {
@@ -73,7 +74,7 @@ export default function StudentsPage({ session, onLogout }) {
       onGroups={can(PERMISSIONS.MANAGE_GROUPS) ? () => setGroupsOpen(true) : undefined}
       onBackup={can(PERMISSIONS.MANAGE_BACKUPS) ? () => setBackupOpen(true) : undefined}
       onExport={can(PERMISSIONS.EXPORT_DATA) ? exportCsv : undefined} onLogout={onLogout} />
-    {!storageState.persistent && !warningHidden && <div className="storage-warning"><Icon name="alert" /><span><b>تنبيه الحفظ:</b> {storageState.error}</span><button onClick={() => setWarningHidden(true)}>إغلاق</button></div>}
+    {!storageState.persistent && !warningHidden && <div className="storage-warning"><Icon name="alert" /><span><b>{t("تنبيه الحفظ:")}</b> {t(storageState.error)}</span><button onClick={() => setWarningHidden(true)}>{t("إغلاق")}</button></div>}
     <main className="main-content">
       {loading ? <LoadingState /> : <>
         <DashboardStats students={students} />
@@ -83,12 +84,12 @@ export default function StudentsPage({ session, onLogout }) {
           : <StudentTable students={filtering.visibleStudents} onLogCall={can(PERMISSIONS.UPDATE_CONTACT) ? actions.logCallToday : undefined} {...studentActions} />}
       </>}
     </main>
-    <footer className="app-footer">نظام متابعة الطلاب — البيانات محفوظة على الخادم.</footer>
+    <footer className="app-footer">{t("نظام متابعة الطلاب — البيانات محفوظة على الخادم.")}</footer>
     <TeamManager open={teamOpen} onClose={() => setTeamOpen(false)} notify={notify} />
     <StudentForm open={studentForm.open} student={activeStudent} students={students} stageGroups={stageGroups} onClose={() => setStudentForm({ open: false, id: null })} onSave={actions.saveStudent} onAddGroup={can(PERMISSIONS.MANAGE_GROUPS) ? actions.addGroup : undefined} notify={notify} />
     {paymentStudent && <PaymentManager student={students.find(item => item.id === paymentStudent)} onClose={() => setPaymentStudent(null)} notify={notify} />}
     <LectureManager student={lectureStudent} onClose={() => setLectureStudentId(null)} actions={actions} confirm={confirm} notify={notify} />
-    <GroupManager open={groupsOpen} onClose={() => setGroupsOpen(false)} stageGroups={stageGroups} actions={actions} confirm={confirm} notify={notify} />
+    <GroupManager open={groupsOpen} onClose={() => setGroupsOpen(false)} stageGroups={stageGroups} groupPlans={groupPlans} actions={actions} confirm={confirm} notify={notify} />
     <BackupManager open={backupOpen} onClose={() => setBackupOpen(false)} students={students} stageGroups={stageGroups} onImportFile={importBackup} onReset={actions.resetData} onManualSave={actions.manualSave} confirm={confirm} notify={notify} />
     <WhatsAppReport student={reportStudent} onClose={() => setReportStudentId(null)} notify={notify} />
     <ConfirmDialog confirmation={confirmation} onCancel={() => setConfirmation(null)} />

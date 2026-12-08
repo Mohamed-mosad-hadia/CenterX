@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.js';
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
 import { getLocalDateIso } from '../../utils/dateUtils.js';
@@ -30,7 +31,7 @@ export default function PaymentManager({ student, onClose, notify }) {
       await api(path, 'POST', { date, amount, notes });
       setAmount('');
       setNotes('');
-      notify('تم تسجيل الدفعة');
+      notify(t("تم تسجيل الدفعة"));
       setRows(await api(path));
     } catch (err) {
       setError(err.message);
@@ -40,14 +41,14 @@ export default function PaymentManager({ student, onClose, notify }) {
   }
 
   if (!student) return null;
-  return <Modal open onClose={onClose} title={`دفعات الطالب: ${student.name}`} size="md">
+  return <Modal open onClose={onClose} title={t("دفعات الطالب: {}", student.name)} size="md">
     <form className="form-grid" onSubmit={submit}>
-      {error && <p role="alert" className="form-error span-2">{error}</p>}
-      <label className="field">تاريخ الدفع<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
-      <label className="field">المبلغ بالجنيه<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} /></label>
-      <label className="field span-2">ملاحظة اختيارية<input maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} /></label>
-      <Button type="submit" variant="primary" disabled={saving}>تسجيل الدفعة</Button>
+      {error && <p role="alert" className="form-error span-2">{t(error)}</p>}
+      <label className="field">{t("تاريخ الدفع")}<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+      <label className="field">{t("المبلغ بالجنيه")}<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} /></label>
+      <label className="field span-2">{t("ملاحظة اختيارية")}<input maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} /></label>
+      <Button type="submit" variant="primary" disabled={saving}>{t("تسجيل الدفعة")}</Button>
     </form>
-    {rows.length ? <ul>{rows.map(row => <li key={row.id}><bdi>{row.date}</bdi> · {row.amount_minor / 100} ج.م. {row.notes}</li>)}</ul> : <p>لا توجد دفعات مسجلة.</p>}
+    {rows.length ? <ul>{rows.map(row => <li key={row.id}><bdi>{row.date}</bdi> · {row.amount_minor / 100}{t("ج.م.")}{row.notes}</li>)}</ul> : <p>{t("لا توجد دفعات مسجلة.")}</p>}
   </Modal>;
 }

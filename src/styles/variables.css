@@ -1,4 +1,6 @@
 :root {
+  --card-border: 1px solid #bac7da;
+  --card-shadow: 0 2px 4px rgb(15 23 42 / 5%), 0 7px 16px rgb(15 23 42 / 7%);
   color-scheme: light;
   --font: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --indigo-50: #eef2ff;

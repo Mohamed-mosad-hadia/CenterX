@@ -1,4 +1,4 @@
-.student-card { display: flex; min-width: 0; flex-direction: column; gap: 13px; border: var(--border); border-radius: var(--radius-lg); background: white; padding: 17px; box-shadow: var(--shadow-sm); transition: transform .15s, box-shadow .15s; }
+.student-card { display: flex; min-width: 0; flex-direction: column; gap: 13px; border: var(--card-border); border-radius: var(--radius-lg); background: white; padding: 17px; box-shadow: var(--card-shadow); transition: transform .15s, box-shadow .15s; }
 .student-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .student-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .student-card__head h3 { color: var(--slate-900); font-size: 15px; font-weight: 800; }

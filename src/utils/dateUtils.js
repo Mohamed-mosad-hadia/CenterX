@@ -1,3 +1,4 @@
+import { locale, t } from '../i18n/language.js';
 const DAY_MS = 86_400_000;
 
 export function getLocalDateIso(date = new Date()) {
@@ -23,12 +24,12 @@ export function getDaysSinceCall(dateString, now = new Date()) {
 
 export function getCallStatus(dateString, now = new Date()) {
   const days = getDaysSinceCall(dateString, now);
-  if (days === null) return { status: 'NEVER', label: 'لم يتم الاتصال بعد', tone: 'neutral' };
-  if (days <= 0) return { status: 'RECENT', label: 'تم الاتصال اليوم', tone: 'success' };
-  if (days === 1) return { status: 'RECENT', label: 'أمس (منذ يوم)', tone: 'success' };
-  if (days <= 3) return { status: 'RECENT', label: `منذ ${days} أيام`, tone: 'success' };
-  if (days <= 7) return { status: 'MEDIUM', label: `منذ ${days} أيام`, tone: 'warning' };
-  return { status: 'LATE', label: `متأخر (منذ ${days} يوم)`, tone: 'danger' };
+  if (days === null) return { status: 'NEVER', label: t('لم يتم الاتصال بعد'), tone: 'neutral' };
+  if (days <= 0) return { status: 'RECENT', label: t('تم الاتصال اليوم'), tone: 'success' };
+  if (days === 1) return { status: 'RECENT', label: t('أمس (منذ يوم)'), tone: 'success' };
+  if (days <= 3) return { status: 'RECENT', label: t('منذ {} أيام', days), tone: 'success' };
+  if (days <= 7) return { status: 'MEDIUM', label: t('منذ {} أيام', days), tone: 'warning' };
+  return { status: 'LATE', label: t('متأخر (منذ {} يوم)', days), tone: 'danger' };
 }
 
 export function formatTimestamp(date = new Date()) {
@@ -36,5 +37,5 @@ export function formatTimestamp(date = new Date()) {
 }
 
 export function formatSaveTime(date = new Date()) {
-  return date.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }

@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/language.js';
 import { useState } from 'react';
 import loginIllustration from '../assets/student-login-photo.jpg';
 import Button from '../components/common/Button.jsx';
@@ -31,20 +32,20 @@ export default function LoginPage({ onLogin }) {
     try {
       await onLogin(values);
     } catch (error) {
-      setErrors({ form: error.message || 'We could not sign you in. Please try again.' });
+      setErrors({ form: error.message || t("We could not sign you in. Please try again.") });
     } finally {
       setSubmitting(false);
     }
   }
 
   function unavailable(provider) {
-    setNotice(`${provider} sign-in is unavailable. Contact your teacher for help.`);
+    setNotice(t("{} sign-in is unavailable. Contact your teacher for help.", provider));
     setErrors({});
   }
 
   return (
-    <main className="login-page" dir="ltr">
-      <section className="login-card" aria-label="Student login">
+    <main className="login-page" dir={language() === "en" ? "ltr" : "rtl"}>
+      <section className="login-card" aria-label={t("Student login")}>
         <div className="login-visual" aria-hidden="true">
           <img src={loginIllustration} alt="" />
         </div>
@@ -52,17 +53,17 @@ export default function LoginPage({ onLogin }) {
         <div className="login-panel">
           <div className="login-panel__content">
             <header className="login-heading">
-              <span className="login-heading__eyebrow">Welcome back</span>
-              <h1>Account Login</h1>
-              <p>Sign in to the dashboard assigned to your role.</p>
+              <span className="login-heading__eyebrow">{t("Welcome back")}</span>
+              <h1>{t("Account Login")}</h1>
+              <p>{t("Sign in to the dashboard assigned to your role.")}</p>
             </header>
 
             <form className="login-form" onSubmit={submit} noValidate>
-              {errors.form && <div className="login-alert login-alert--error" role="alert"><Icon name="alert" size={17} />{errors.form}</div>}
+              {errors.form && <div className="login-alert login-alert--error" role="alert"><Icon name="alert" size={17} />{t(errors.form)}</div>}
               {notice && <div className="login-alert" role="status"><Icon name="alert" size={17} />{notice}</div>}
 
-              <LoginField error={errors.identifier}>
-                <label htmlFor="login-identifier">Username</label>
+              <LoginField error={t(errors.identifier)}>
+                <label htmlFor="login-identifier">{t("Username")}</label>
                 <Icon name="user" size={18} />
                 <input
                   id="login-identifier"
@@ -71,15 +72,15 @@ export default function LoginPage({ onLogin }) {
                   autoFocus
                   value={values.identifier}
                   onChange={(event) => change('identifier', event.target.value)}
-                  placeholder="Enter your username"
+                  placeholder={t("Enter your username")}
                   aria-invalid={Boolean(errors.identifier)}
                   aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
                 />
-                {errors.identifier && <small id="login-identifier-error" role="alert">{errors.identifier}</small>}
+                {errors.identifier && <small id="login-identifier-error" role="alert">{t(errors.identifier)}</small>}
               </LoginField>
 
-              <LoginField error={errors.password}>
-                <label htmlFor="login-password">Password</label>
+              <LoginField error={t(errors.password)}>
+                <label htmlFor="login-password">{t("Password")}</label>
                 <Icon name="lock" size={18} />
                 <input
                   id="login-password"
@@ -90,31 +91,31 @@ export default function LoginPage({ onLogin }) {
                   onChange={(event) => change('password', event.target.value)}
                   onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))}
                   onBlur={() => setCapsLock(false)}
-                  placeholder="Enter your password"
+                  placeholder={t("Enter your password")}
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? 'login-password-error' : capsLock ? 'login-caps-lock' : undefined}
                 />
-                <button className="password-toggle" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                <button className="password-toggle" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? t("Hide password") : t("Show password")}>
                   <Icon name={showPassword ? 'eyeOff' : 'eye'} size={17} />
                 </button>
-                {errors.password && <small id="login-password-error" role="alert">{errors.password}</small>}
-                {!errors.password && capsLock && <small id="login-caps-lock" className="caps-lock">Caps Lock is on.</small>}
+                {errors.password && <small id="login-password-error" role="alert">{t(errors.password)}</small>}
+                {!errors.password && capsLock && <small id="login-caps-lock" className="caps-lock">{t("Caps Lock is on.")}</small>}
               </LoginField>
 
-              <button className="login-help" type="button" onClick={() => unavailable('Password recovery')}>Having trouble signing in?</button>
+              <button className="login-help" type="button" onClick={() => unavailable('Password recovery')}>{t("Having trouble signing in?")}</button>
 
               <Button className="login-submit" variant="primary" type="submit" disabled={submitting}>
-                {submitting ? <><span className="login-spinner" />Signing in…</> : 'Login In'}
+                {submitting ? <><span className="login-spinner" />{t("Signing in…")}</> : t("Login In")}
               </Button>
             </form>
 
-            <div className="login-divider"><span>Or sign in with</span></div>
+            <div className="login-divider"><span>{t("Or sign in with")}</span></div>
             <div className="social-login">
               <button type="button" onClick={() => unavailable('Google')}><span className="google-mark">G</span>Google</button>
               <button type="button" onClick={() => unavailable('Facebook')}><span className="facebook-mark">f</span>Facebook</button>
             </div>
 
-            <p className="signup-copy">Don&apos;t have an account? <button type="button" onClick={() => unavailable('Account registration')}>Signup Now</button></p>
+            <p className="signup-copy">{t("Don't have an account?")}<button type="button" onClick={() => unavailable('Account registration')}>{t("Signup Now")}</button></p>
           </div>
         </div>
       </section>
