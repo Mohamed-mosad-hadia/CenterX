@@ -90,3 +90,29 @@ def test_roles_and_recovery(site):
     assert teacher.post("/api/logout").is_success
     assert teacher.get("/api/state").status_code == 401
 
+
+def test_invalid_inputs_leave_student_records_unchanged(site):
+    login, password = site
+    teacher = login()
+    profile = dict(name="Student", username="learner", password=password, stage="First", group="A")
+    sid = teacher.post("/api/students", json=profile).json()["id"]
+    student = login("learner")
+    other = teacher.post("/api/students", json={**profile, "name": "Another", "username": "another"}).json()["id"]
+    lessons = f"/api/students/{sid}/lectures"
+    payments = f"/api/students/{sid}/payments"
+    for amount in ("0", "-1", "1.234", "NaN", "10000000000"):
+        assert teacher.post(payments, json={"date": "2026-12-08", "amount": amount}).status_code == 422
+    assert teacher.post(payments, json={"date": "2026-02-30", "amount": "10"}).status_code == 422
+    assert teacher.post(lessons, json={"title": " ", "dateStudied": "2026-12-08"}).status_code == 422
+    assert teacher.post(lessons, json={"title": "Bad date", "dateStudied": "2026-02-30"}).status_code == 422
+    assert teacher.post("/api/groups", json={"stage": "First", "name": "A"}).is_success
+    assert teacher.post("/api/groups", json={"stage": "First", "name": "A"}).status_code == 409
+    assert teacher.put(f"/api/students/{sid}/contact", json={"lastCall": "2026-02-30"}).status_code == 422
+    assert teacher.put(f"/api/students/{sid}", json={**profile, "username": "ANOTHER"}).status_code == 409
+    assert student.get(f"/api/students/{other}/payments").status_code == 403
+    assert student.post(f"/api/students/{other}/lectures", json={"title": "Sample", "dateStudied": "2026-12-08"}).status_code == 403
+    assert student.get("/api/export").status_code == 403
+    dashboard = student.get("/api/dashboard").json()
+    assert dashboard["records"] == [] and dashboard["payments"] == []
+    assert dashboard["student"]["id"] == sid
+    assert teacher.get("/api/export").is_success

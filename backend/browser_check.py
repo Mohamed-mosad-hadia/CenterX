@@ -1,9 +1,8 @@
 """Run with python -m backend.browser_check after building dist."""
+import json
 import os
 import secrets
-import shutil
 import socket
-import sys
 import tempfile
 import threading
 import time
@@ -14,6 +13,7 @@ def run(folder):
     from alembic.config import Config
     from alembic import command
     from playwright.sync_api import sync_playwright, expect
+    import re
     import uvicorn
     from backend.auth import ROOT, encode
     from backend.db import engine, users
@@ -34,33 +34,100 @@ def run(folder):
                 time.sleep(.05)
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(channel="chrome",headless=True)
-                def sign_in(name,width):
-                    page=browser.new_page(viewport={"width":width,"height":844})
+                errors = []
+                def sign_in(name, width):
+                    page = browser.new_page(viewport={"width": width, "height": 844})
+                    page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto(url)
                     page.locator("#login-identifier").fill(name)
                     page.locator("#login-password").fill(password)
                     page.locator(".login-submit").click()
                     return page
-                admin=sign_in("teacher",1280)
-                expect(admin.get_by_role("button",name="إضافة طالب جديد")).to_be_visible()
-                headers={"X-Tracker-Request":"1"}
-                assert admin.request.post(url+"/api/students",headers=headers,data=dict(name="طالب اختبار",username="learner",password=password,stage="First",group="A")).ok
-                assert admin.request.post(url+"/api/team",headers=headers,data=dict(name="Assistant",username="helper",password=password,permissions=[])).ok
-                admin.reload()
-                expect(admin.get_by_text("طالب اختبار",exact=True).first).to_be_visible()
-                helper=sign_in("helper",1280)
+
+                def add_student(page, name, login):
+                    page.get_by_role("button", name="إضافة طالب جديد").click()
+                    page.get_by_label("اسم الطالب بالكامل").fill(name)
+                    page.get_by_label("اسم المستخدم").fill(login)
+                    page.get_by_label("كلمة المرور الأولية").fill(password)
+                    page.get_by_label("رقم هاتف ولي الأمر").fill("01012345678")
+                    page.get_by_role("button", name="حفظ البيانات", exact=True).click()
+                    expect(page.locator(".student-card").filter(has_text=name)).to_be_visible()
+
+                admin = sign_in("teacher", 1280)
+                add_student(admin, "طالب اختبار المدرس", "teacher.student")
+                admin.get_by_role("button", name="إدارة الفريق").click()
+                admin.locator(".assistant-form").get_by_label("اسم المساعد").fill("مساعد الاختبار")
+                admin.locator(".assistant-form").get_by_label("اسم المستخدم").fill("helper")
+                admin.get_by_label("كلمة المرور المؤقتة").fill(password)
+                admin.get_by_role("button", name="إنشاء حساب المساعد").click()
+                expect(admin.get_by_text("@helper", exact=True)).to_be_visible()
+                admin.get_by_role("button", name="إغلاق", exact=True).last.click()
+
+                helper = sign_in("helper", 1280)
                 expect(helper.locator(".app-header")).to_be_visible()
-                expect(helper.get_by_role("button",name="إدارة الفريق")).to_have_count(0)
-                student=sign_in("learner",390)
-                expect(student.get_by_role("heading",name="طالب اختبار")).to_be_visible()
-                expect(student.get_by_text("لم يُحدد موعد")).to_be_visible()
+                expect(helper.get_by_role("button", name="إدارة الفريق")).to_have_count(0)
+                add_student(helper, "طالب اختبار المساعد", "learner")
+                helper.get_by_label("بحث", exact=True).fill("طالب اختبار المساعد")
+                expect(helper.locator(".student-card")).to_have_count(1)
+                helper.get_by_title("عرض كجدول").click()
+                expect(helper.get_by_role("row").filter(has_text="طالب اختبار المساعد")).to_be_visible()
+                helper.get_by_title("عرض كبطاقات").click()
+                card = helper.locator(".student-card").filter(has_text="طالب اختبار المساعد")
+                expect(card.get_by_title("حذف", exact=True)).to_have_count(0)
+                card.get_by_title("التعليقات والمحاضرات").click()
+                box = helper.locator(".add-lecture-box")
+                for title, attendance, note, day in [
+                    ("الحصة السابقة", "false", "غاب عن الشرح", "2026-12-07"),
+                    ("حصة اليوم", "true", "شارك في الشرح", "2026-12-08"),
+                ]:
+                    box.get_by_placeholder("اسم / رقم المحاضرة").fill(title)
+                    box.locator("input[type=date]").fill(day)
+                    box.get_by_placeholder("تعليق أولي (اختياري)").fill(note)
+                    box.get_by_label("حالة الحضور").select_option(attendance)
+                    box.get_by_role("button", name="إضافة المحاضرة").click()
+                    expect(helper.locator(".lecture-item").filter(has_text=title)).to_contain_text(note)
+                helper.get_by_role("button", name="تم والانتهاء").click()
+                card.get_by_role("button", name="الدفعات", exact=True).click()
+                helper.get_by_label("المبلغ بالجنيه").fill("150.50")
+                helper.get_by_label("ملاحظة اختيارية").fill("دفعة تجريبية")
+                helper.get_by_role("button", name="تسجيل الدفعة").click()
+                expect(helper.get_by_text(re.compile(r"150\.5.*دفعة تجريبية"))).to_be_visible()
+                helper.reload()
+                helper.get_by_label("بحث", exact=True).fill("طالب اختبار المساعد")
+                helper.locator(".student-card").filter(has_text="طالب اختبار المساعد").get_by_title("تقرير واتساب لولي الأمر").click()
+                expect(helper.locator(".whatsapp-report textarea")).to_have_value(re.compile("شارك في الشرح"))
+                helper.reload()
+                with helper.expect_download() as csv:
+                    helper.get_by_role("button", name="تصدير ملف CSV").click()
+                assert "طالب اختبار المساعد" in csv.value.path().read_text(encoding="utf-8-sig")
+
+                admin.get_by_role("button", name="حفظ واستعادة", exact=True).click()
+                with admin.expect_download() as backup:
+                    admin.get_by_role("button", name=re.compile("تنزيل نسخة JSON")).click()
+                snapshot = json.loads(backup.value.path().read_text(encoding="utf-8"))
+                restored = next(row for row in snapshot["students"] if row["name"] == "طالب اختبار المساعد")
+                assert {lecture["attendance"] for lecture in restored["lectures"]} == {True, False}
+                assert restored["payments"][0]["amount_minor"] == 15050
+
+                student = sign_in("learner", 390)
+                expect(student.get_by_role("heading", name="طالب اختبار المساعد")).to_be_visible()
+                expect(student.get_by_text("طالب اختبار المدرس", exact=True)).to_have_count(0)
+                expect(student.get_by_text("شارك في الشرح", exact=True)).to_be_visible()
+                expect(student.get_by_text("غاب عن الشرح", exact=True)).to_be_visible()
+                expect(student.get_by_text("دفعة تجريبية", exact=True)).to_be_visible()
+                student.get_by_role("button", name="غياب", exact=True).click()
+                expect(student.get_by_text("شارك في الشرح", exact=True)).to_have_count(0)
+                expect(student.get_by_text("غاب عن الشرح", exact=True)).to_be_visible()
                 assert student.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 student.reload()
-                expect(student.get_by_role("heading",name="طالب اختبار")).to_be_visible()
-                student.get_by_role("button",name="تسجيل الخروج").click()
+                expect(student.get_by_role("heading", name="طالب اختبار المساعد")).to_be_visible()
+                expect(student.get_by_role("link", name="made by Mohamed Mosaad Software Engineer")).to_have_attribute(
+                    "href", "https://www.linkedin.com/in/mohamed-mosaad-hydia")
+                student.get_by_role("button", name="تسجيل الخروج").click()
                 expect(student.locator("#login-identifier")).to_be_visible()
+                assert not errors, errors
                 browser.close()
-                print("PASS teacher, assistant, mobile student, persistence and logout")
+                print("PASS browser: account creation, search, table, attendance, comments, payment, WhatsApp preview, CSV, JSON, mobile filtering, footer and logout")
         finally:
             server.should_exit=True
             thread.join(5)
