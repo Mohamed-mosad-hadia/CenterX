@@ -9,6 +9,7 @@ const permissionLabels = {
   'admin.dashboard.view': 'عرض لوحة الإدارة', 'team.manage': 'إدارة الفريق', 'students.create': 'إضافة الطلاب',
   'students.update': 'تعديل الطلاب', 'students.delete': 'حذف الطلاب', 'students.contact.update': 'تحديث التواصل',
   'groups.manage': 'إدارة المجموعات', 'lectures.manage': 'إدارة المحاضرات', 'reports.send': 'تقارير أولياء الأمور',
+  'payments.manage': 'تسجيل الدفعات',
   'data.export': 'تصدير البيانات',
 };
 

@@ -9,6 +9,7 @@ import BackupManager from '../components/data/BackupManager.jsx';
 import WhatsAppReport from '../components/data/WhatsAppReport.jsx';
 import DashboardStats from '../components/dashboard/DashboardStats.jsx';
 import GroupManager from '../components/groups/GroupManager.jsx';
+import PaymentManager from '../components/data/PaymentManager.jsx';
 import LectureManager from '../components/lectures/LectureManager.jsx';
 import StudentCard from '../components/students/StudentCard.jsx';
 import StudentFilters from '../components/students/StudentFilters.jsx';
@@ -32,6 +33,7 @@ export default function StudentsPage({ session, onLogout }) {
   const { students, stageGroups, loading, storageState, actions } = useStudents({ notify });
   const filtering = useFilters(students, stageGroups);
   const [studentForm, setStudentForm] = useState({ open: false, id: null });
+  const [paymentStudent, setPaymentStudent] = useState(null);
   const [lectureStudentId, setLectureStudentId] = useState(null);
   const [reportStudentId, setReportStudentId] = useState(null);
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -47,6 +49,7 @@ export default function StudentsPage({ session, onLogout }) {
   const can = useCallback((permission) => hasPermission(session, permission), [session]);
 
   const studentActions = {
+    onPayments: can(PERMISSIONS.MANAGE_PAYMENTS) ? setPaymentStudent : undefined,
     onLectures: can(PERMISSIONS.MANAGE_LECTURES) ? setLectureStudentId : undefined,
     onReport: can(PERMISSIONS.SEND_REPORTS) ? setReportStudentId : undefined,
     onEdit: can(PERMISSIONS.UPDATE_STUDENT) ? (id) => setStudentForm({ open: true, id }) : undefined,
@@ -83,6 +86,7 @@ export default function StudentsPage({ session, onLogout }) {
     <footer className="app-footer">نظام متابعة الطلاب — البيانات محفوظة على الخادم.</footer>
     <TeamManager open={teamOpen} onClose={() => setTeamOpen(false)} notify={notify} />
     <StudentForm open={studentForm.open} student={activeStudent} students={students} stageGroups={stageGroups} onClose={() => setStudentForm({ open: false, id: null })} onSave={actions.saveStudent} onAddGroup={can(PERMISSIONS.MANAGE_GROUPS) ? actions.addGroup : undefined} notify={notify} />
+    {paymentStudent && <PaymentManager student={students.find(item => item.id === paymentStudent)} onClose={() => setPaymentStudent(null)} notify={notify} />}
     <LectureManager student={lectureStudent} onClose={() => setLectureStudentId(null)} actions={actions} confirm={confirm} notify={notify} />
     <GroupManager open={groupsOpen} onClose={() => setGroupsOpen(false)} stageGroups={stageGroups} actions={actions} confirm={confirm} notify={notify} />
     <BackupManager open={backupOpen} onClose={() => setBackupOpen(false)} students={students} stageGroups={stageGroups} onImportFile={importBackup} onReset={actions.resetData} onManualSave={actions.manualSave} confirm={confirm} notify={notify} />

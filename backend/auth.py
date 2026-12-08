@@ -8,7 +8,7 @@ from sqlalchemy import select
 from .db import engine, users, sessions
 
 ASSISTANT = {"admin.dashboard.view","students.create","students.update","students.contact.update",
-             "lectures.manage","reports.send","data.export","students.delete"}
+             "lectures.manage","reports.send","payments.manage","data.export","students.delete"}
 ROOT = sorted(ASSISTANT | {"groups.manage","team.manage","data.backup.manage"})
 
 def username(value):
@@ -49,10 +49,10 @@ def current(request: Request, conn=Depends(connection)):
 
 def require(permission):
     def check(user=Depends(current)):
-        if permission not in user.permissions:
+        if permission not in (ROOT if user.role == "root" else user.permissions):
             raise HTTPException(403,"ليس لديك صلاحية")
         return user
     return check
 
 def session_view(user):
-    return dict(userId=user.id, displayName=user.name, role=user.role, permissions=user.permissions)
+    return dict(userId=user.id, displayName=user.name, role=user.role, permissions=ROOT if user.role == "root" else user.permissions)

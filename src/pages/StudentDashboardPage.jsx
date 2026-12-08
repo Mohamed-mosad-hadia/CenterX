@@ -14,7 +14,7 @@ function Dashboard({data,session,onLogout}) {
   const { student, summary, progress, nextSession, announcement, teacher, records, payments } = data;
   const [recordFilter, setRecordFilter] = useState('all');
   const visibleRecords = useMemo(() => records.filter((record) => (
-    recordFilter === 'all' || (recordFilter === 'present' ? record.attendance : !record.attendance)
+    recordFilter === 'all' || (record.attendance === (recordFilter === 'present'))
   )), [recordFilter, records]);
   const progressPercent = progress.totalLessons ? Math.round(progress.completedLessons * 100 / progress.totalLessons) : null;
   const teacherMessage = `السلام عليكم ${teacher.name}، أنا الطالب ${student.name} وأرغب في الاستفسار عن المتابعة الدراسية.`;
@@ -48,10 +48,10 @@ function Dashboard({data,session,onLogout}) {
 
       <div className="student-portal__content-grid student-reveal" id="performance">
         <DashboardSection title="سجل الحضور والدرجات" count={`${visibleRecords.length} سجلات`} actions={<div className="record-filters" aria-label="تصفية السجل">{[['all', 'الكل'], ['present', 'حضور'], ['absent', 'غياب']].map(([value, label]) => <button className={recordFilter === value ? 'active' : ''} type="button" key={value} onClick={() => setRecordFilter(value)}>{label}</button>)}</div>}>
-          <div className="student-table-scroll"><table className="student-data-table"><thead><tr><th>التاريخ</th><th>الدرجة</th><th>الحالة</th><th>الملاحظات</th></tr></thead><tbody>{visibleRecords.length ? visibleRecords.map((record) => <tr key={record.id}><td>{formatDate(record.date)}</td><td><div className="grade-cell"><b>{record.grade == null ? '—' : formatNumber(record.grade)}</b>{record.grade != null && <span><i style={{ width: `${record.grade}%` }} /></span>}</div></td><td><StatusBadge success={record.attendance} successText="حضر" dangerText="غاب" /></td><td>{record.notes || 'بدون ملاحظات'}</td></tr>) : <tr><td colSpan="4" className="student-table-empty">لا توجد نتائج مطابقة لهذا الفلتر.</td></tr>}</tbody></table></div>
+          <div className="student-table-scroll"><table className="student-data-table"><thead><tr><th>التاريخ</th><th>الدرجة</th><th>الحالة</th><th>الملاحظات</th></tr></thead><tbody>{visibleRecords.length ? visibleRecords.map((record) => <tr key={record.id}><td>{record.title}<br />{formatDate(record.date)}</td><td><div className="grade-cell"><b>{record.grade == null ? '—' : formatNumber(record.grade)}</b>{record.grade != null && <span><i style={{ width: `${record.grade}%` }} /></span>}</div></td><td>{record.attendance == null ? 'غير مسجل' : <StatusBadge success={record.attendance} successText="حضر" dangerText="غاب" />}</td><td style={{whiteSpace:'pre-line'}}>{record.notes || 'بدون ملاحظات'}</td></tr>) : <tr><td colSpan="4" className="student-table-empty">لا توجد نتائج مطابقة لهذا الفلتر.</td></tr>}</tbody></table></div>
         </DashboardSection>
         <DashboardSection title="سجل الدفعات الشهرية" count={`${summary.paidCount} مدفوعة`} id="payments">
-          <div className="student-payments">{payments.length ? payments.map((payment) => <div key={payment.id}><span><Icon name="archive" size={17} />{formatMonth(payment.month)}</span><StatusBadge success={payment.isPaid} successText="مدفوع" dangerText="غير مدفوع" /></div>) : <p className="student-table-empty">لا توجد دفعات حالياً.</p>}</div>
+          <div className="student-payments">{payments.length ? payments.map((payment) => <div key={payment.id}><span><Icon name="archive" size={17} />{formatDate(payment.date)} · {formatNumber(payment.amount_minor / 100)} ج.م.</span>{payment.notes && <span>{payment.notes}</span>}<StatusBadge success successText="مدفوع" /></div>) : <p className="student-table-empty">لا توجد دفعات حالياً.</p>}</div>
         </DashboardSection>
       </div>
     </main>
@@ -77,6 +77,5 @@ function StatusBadge({ success, successText, dangerText }) {
 }
 
 function asDate(value) { return new Date(`${value}T12:00:00`); }
-function formatDate(value) { if (!value) return '—'; return new Intl.DateTimeFormat('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }).format(asDate(value)); }
-function formatMonth(value) { return new Intl.DateTimeFormat('ar-EG', { year: 'numeric', month: 'long' }).format(asDate(value)); }
+function formatDate(value) { if (!value || Number.isNaN(asDate(value).getTime())) return '—'; return new Intl.DateTimeFormat('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }).format(asDate(value)); }
 function formatNumber(value) { return new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 }).format(value); }

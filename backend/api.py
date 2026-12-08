@@ -2,6 +2,7 @@ import os
 import re
 import secrets
 import time
+from decimal import Decimal
 from datetime import date, datetime, timezone
 from typing import Annotated
 from uuid import uuid4
@@ -10,7 +11,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from .auth import (ASSISTANT, connection, current, encode, require, session_view,
                    token_key, username, verify)
-from .db import users, sessions, students, groups, lectures, comments
+from .db import users, sessions, students, groups, lectures, comments, payments
 
 api = APIRouter(prefix="/api")
 DB = Depends(connection)
@@ -49,6 +50,7 @@ class Group(BaseModel):
 class Lesson(BaseModel):
     title: Name
     dateStudied: date
+    attendance: bool | None = None
     initialComment: str = Field("", max_length=8000)
 
 class Note(BaseModel):
@@ -265,10 +267,48 @@ def put_comment(conn,lid,text):
 def lesson(uid:str,data:Lesson,conn=DB,user=Depends(require("lectures.manage"))):
     require_row(conn,students,students.c.id==uid)
     lid = uuid4().hex
-    conn.execute(lectures.insert().values(id=lid,student_id=uid,title=data.title,dateStudied=data.dateStudied.isoformat()))
+    conn.execute(lectures.insert().values(id=lid,student_id=uid,title=data.title,dateStudied=data.dateStudied.isoformat(), attendance=data.attendance))
     if data.initialComment.strip():
         put_comment(conn,lid,data.initialComment.strip())
     return {"id":lid}
+
+class Attendance(BaseModel):
+    attendance: bool | None
+
+
+@api.put("/lectures/{lid}/attendance")
+def update_attendance(lid: str, data: Attendance, conn=DB, user=Depends(require("lectures.manage"))):
+    condition = lectures.c.id == lid
+    require_row(conn, lectures, condition)
+    conn.execute(lectures.update().where(condition).values(attendance=data.attendance))
+    return {"ok": True}
+
+
+class Payment(BaseModel):
+    date: date
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    notes: str = Field("", max_length=500)
+
+
+@api.get("/students/{uid}/payments")
+def list_payments(uid: str, conn=DB, user=Depends(require("payments.manage"))):
+    require_row(conn, students, students.c.id == uid)
+    return student_payments(conn, uid)
+
+
+@api.post("/students/{uid}/payments")
+def add_payment(uid: str, data: Payment, conn=DB, user=Depends(require("payments.manage"))):
+    require_row(conn, students, students.c.id == uid)
+    conn.execute(payments.insert().values(student_id=uid, date=data.date.isoformat(),
+                 amount_minor=int(data.amount * 100), notes=data.notes.strip()))
+    return {"ok": True}
+
+
+def student_payments(conn, uid):
+    query = select(payments.c.id, payments.c.date, payments.c.amount_minor, payments.c.notes).where(
+        payments.c.student_id == uid).order_by(payments.c.date.desc())
+    return [dict(item) for item in conn.execute(query).mappings()]
+
 
 @api.delete("/lectures/{lid}")
 def remove_lesson(lid:str,conn=DB,user=Depends(require("lectures.manage"))):
@@ -304,10 +344,20 @@ def remove_group(data:Group,conn=DB,user=Depends(require("groups.manage"))):
 def dashboard(conn=DB,user=Depends(require("student.dashboard.view"))):
     row = require_row(conn,students,students.c.id==user.id)
     teacher = conn.scalar(select(users.c.name).where(users.c.role=="root"))
-    lesson_ids = select(lectures.c.id).where(lectures.c.student_id==user.id)
+    lessons = conn.execute(select(lectures).where(lectures.c.student_id == user.id)
+                           .order_by(lectures.c.dateStudied.desc())).mappings().all()
+    notes = {}
+    query = select(comments).join(lectures).where(lectures.c.student_id == user.id).order_by(comments.c.date)
+    for note in conn.execute(query).mappings():
+        notes.setdefault(note.lecture_id, []).append(note.text)
+    records = [dict(id=item.id, title=item.title, date=item.dateStudied, attendance=item.attendance,
+                    grade=None, notes="\n".join(notes.get(item.id, []))) for item in lessons]
+    marked = [item for item in lessons if item.attendance is not None]
+    present = sum(item.attendance is True for item in marked)
+    paid = student_payments(conn, user.id)
     return dict(student=dict(id=user.id,name=user.name,phone=row.studentPhone,group={"name":row.group},
-                registrationDate=row.registrationDate), summary=dict(averageGrade=None,attendanceRate=None,paidCount=0,totalPayments=0),
-                progress=dict(completedLessons=len(conn.execute(lesson_ids).all()),totalLessons=None,streakDays=None),
+                registrationDate=row.registrationDate), summary=dict(averageGrade=None,attendanceRate=(100 * present / len(marked) if marked else None),paidCount=len(paid),totalPayments=len(paid)),
+                progress=dict(completedLessons=sum(item.attendance is not False for item in lessons),totalLessons=None,streakDays=None),
                 nextSession=None,announcement=None,teacher=dict(name=teacher,whatsappNumber=os.getenv("TRACKER_TEACHER_PHONE","")),
-                records=[],payments=[])
+                records=records,payments=paid)
 
