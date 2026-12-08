@@ -11,7 +11,9 @@ export default function StudentDashboardPage({ session, onLogout, data: provided
 }
 
 function Dashboard({data,session,onLogout}) {
-  const { student, summary, progress, nextSession, announcement, teacher, records, payments } = data;
+  const { student, summary, progress, teacher, records, payments } = data;
+  // Restore this line with the quick cards below.
+  // const { nextSession, announcement } = data;
   const [recordFilter, setRecordFilter] = useState('all');
   const visibleRecords = useMemo(() => records.filter((record) => (
     recordFilter === 'all' || (record.attendance === (recordFilter === 'present'))
@@ -33,11 +35,13 @@ function Dashboard({data,session,onLogout}) {
         <dl><div><dt>المحاضرات المكتملة</dt><dd>{progress.completedLessons}</dd></div><div><dt>أيام الالتزام</dt><dd>{progress.streakDays ?? '—'}</dd></div><div><dt>تاريخ التسجيل</dt><dd>{formatDate(student.registrationDate)}</dd></div></dl>
       </section>
 
+      {/* Quick cards temporarily hidden.
       <section className="student-quick-grid student-reveal" aria-label="المواعيد والتنبيهات">
         <article className="next-session-card"><span className="quick-card__icon"><Icon name="book" /></span><div><small>الحصة القادمة</small><h2>{nextSession?.title || 'لم يُحدد موعد'}</h2><p>{nextSession && formatDate(nextSession.date)} {nextSession?.time}</p><b>{nextSession?.location}</b></div></article>
         <article className="announcement-card"><span className="quick-card__icon"><Icon name="alert" /></span><div><small>إعلان المدرس</small><h2>{announcement?.title || 'لا توجد إعلانات'}</h2><p>{announcement?.text}</p></div></article>
         <article className="teacher-contact-card"><span className="quick-card__icon"><Icon name="message" /></span><div><small>هل لديك سؤال؟</small><h2>تواصل مع {teacher.name}</h2><p>{teacher.whatsappNumber ? 'أرسل استفسارك مباشرة عبر واتساب.' : 'رقم التواصل غير مسجل.'}</p></div>{teacher.whatsappNumber && <a href={teacherWhatsAppUrl} target="_blank" rel="noreferrer"><span className="whatsapp-mark">W</span>فتح واتساب</a>}</article>
       </section>
+      */}
 
       <section className="student-summary student-reveal" aria-label="ملخص أداء الطالب">
         <SummaryCard label="متوسط الدرجات" value={summary.averageGrade == null ? '—' : `${formatNumber(summary.averageGrade)}%`} tone="indigo" icon="check" />
