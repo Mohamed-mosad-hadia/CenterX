@@ -22,5 +22,18 @@ test('other stage filter includes non-standard stages', () => {
 });
 
 test('dashboard statistics reproduce urgent and recent rules', () => {
-  assert.deepEqual(computeStats(students, new Date(2026, 10, 13)), { totalStudents: 2, recent: 1, urgent: 1, totalLectures: 1 });
+  assert.deepEqual(computeStats(students, new Date(2026, 10, 13)), { totalStudents: 2, recent: 1, urgent: 1, uniqueLessons: 0 });
+});
+
+test('dashboard counts a scheduled lesson once per title, day, stage and group', () => {
+  const lesson = { title: 'Lesson One', dateStudied: '2026-12-08' };
+  const row = { stage: 'First', group: 'A', lectures: [lesson] };
+  const input = [
+    row,
+    { ...row, lectures: [{ ...lesson, title: ' lesson  one ', attendance: false }] },
+    { ...row, group: 'B' },
+    { ...row, stage: 'Second' },
+    { ...row, lectures: [{ ...lesson, dateStudied: '2026-12-09' }, { title: 'Undated lesson' }] },
+  ];
+  assert.equal(computeStats(input).uniqueLessons, 4);
 });

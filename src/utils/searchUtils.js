@@ -48,12 +48,18 @@ export function filterStudents(students, filters, now = new Date()) {
 }
 
 export function computeStats(students, now = new Date()) {
-  return students.reduce((stats, student) => {
+  const lessons = new Set();
+  const stats = students.reduce((stats, student) => {
     const days = getDaysSinceCall(student.lastCall, now);
     stats.totalStudents += 1;
-    stats.totalLectures += student.lectures?.length || 0;
+    for (const lecture of student.lectures || []) {
+      const title = lecture.title?.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ar');
+      if (!title || !lecture.dateStudied) continue;
+      lessons.add(JSON.stringify([student.stage, student.group, lecture.dateStudied, title]));
+    }
     if (days === null || days > 7) stats.urgent += 1;
     else if (days <= 3) stats.recent += 1;
     return stats;
-  }, { totalStudents: 0, recent: 0, urgent: 0, totalLectures: 0 });
+  }, { totalStudents: 0, recent: 0, urgent: 0 });
+  return { ...stats, uniqueLessons: lessons.size };
 }
