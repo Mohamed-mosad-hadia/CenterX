@@ -132,8 +132,7 @@ def run(folder):
                 assert student.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 student.reload()
                 expect(student.get_by_role("heading", name="طالب اختبار المساعد")).to_be_visible()
-                expect(student.get_by_role("link", name="made by Mohamed Mosaad Software Engineer")).to_have_attribute(
-                    "href", "https://www.linkedin.com/in/mohamed-mosaad-hydia")
+                expect(student.get_by_text("made by Mohamed Mosaad Software Engineer", exact=True)).to_have_count(0)
                 student.get_by_role("button", name="تسجيل الخروج").click()
                 expect(student.locator("#login-identifier")).to_be_visible()
                 assert not errors, errors

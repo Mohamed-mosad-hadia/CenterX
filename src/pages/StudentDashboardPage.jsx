@@ -55,7 +55,7 @@ function Dashboard({data,session,onLogout}) {
         </DashboardSection>
       </div>
     </main>
-    <footer className="student-portal__footer"><div><span className="student-portal__footer-mark"><Icon name="book" size={20} /></span><div><b>مركز د/ الجرايحي التعليمي</b><small>نتابع تقدمك خطوة بخطوة نحو أفضل نتيجة.</small></div></div>{teacher.whatsappNumber && <a href={teacherWhatsAppUrl} target="_blank" rel="noreferrer"><span className="whatsapp-mark">W</span>تواصل مع المدرس</a>}<p dir="ltr"><a href="https://www.linkedin.com/in/mohamed-mosaad-hydia" target="_blank" rel="noopener noreferrer"><u>made by Mohamed Mosaad Software Engineer</u></a></p></footer>
+    <footer className="student-portal__footer"><div><span className="student-portal__footer-mark"><Icon name="book" size={20} /></span><div><b>مركز د/ الجرايحي التعليمي</b><small>نتابع تقدمك خطوة بخطوة نحو أفضل نتيجة.</small></div></div>{teacher.whatsappNumber && <a href={teacherWhatsAppUrl} target="_blank" rel="noreferrer"><span className="whatsapp-mark">W</span>تواصل مع المدرس</a>}</footer>
     {teacher.whatsappNumber && <a className="student-whatsapp-fab" href={teacherWhatsAppUrl} target="_blank" rel="noreferrer" aria-label="تواصل مع المدرس عبر واتساب"><span>W</span><b>تواصل مع المدرس</b></a>}
   </div>;
 }
