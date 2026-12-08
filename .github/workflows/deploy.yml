@@ -1,0 +1,70 @@
+name: Test and build CenterX
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: python -m pip install -r backend/requirements-test.txt
+      - run: python -m pytest -q backend/test_api.py
+      - name: Package runtime files
+        run: |
+          mkdir -p runtime/backend/migrations/versions
+          cp -r dist alembic.ini runtime/
+          cp backend/{api,auth,backup,db,main,setup_teacher}.py runtime/backend/
+          cp backend/{requirements.txt,install-centerx.sh,update-centerx.sh,DEPLOY.md} runtime/backend/
+          cp backend/migrations/env.py runtime/backend/migrations/
+          cp backend/migrations/versions/*.py runtime/backend/migrations/versions/
+          echo "$GITHUB_SHA" > runtime/SOURCE_COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: centerx-runtime
+          path: runtime/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    concurrency:
+      group: centerx-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: centerx-runtime
+          path: runtime
+      - name: Publish a fast-forward deployment commit
+        run: |
+          set -eu
+          git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          [ "$(git rev-parse origin/main)" = "$GITHUB_SHA" ] || exit 0
+          export GIT_INDEX_FILE="$RUNNER_TEMP/deploy.index"
+          git read-tree --empty
+          git --work-tree="$PWD/runtime" add -f -A -- .
+          tree=$(git write-tree)
+          parent=()
+          if git show-ref --verify --quiet refs/remotes/origin/deploy; then
+            parent=(-p refs/remotes/origin/deploy)
+          fi
+          commit=$(git -c user.name='CenterX CI' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" "${parent[@]}" -m "Deploy $GITHUB_SHA")
+          git push origin "$commit:refs/heads/deploy"

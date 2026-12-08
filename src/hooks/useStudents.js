@@ -1,0 +1,46 @@
+import { useCallback,useEffect,useState } from 'react';
+import { api } from '../services/api.js';
+import { formatSaveTime,getLocalDateIso } from '../utils/dateUtils.js';
+
+export function useStudents({notify}) {
+  const [data,setData] = useState({students:[],stageGroups:{}});
+  const [loading,setLoading] = useState(true);
+  const [storageState,setStorage] = useState({persistent:true});
+  const load = useCallback(async () => {
+    setData(await api('/state'));
+    setStorage({persistent:true,savedAt:formatSaveTime()});
+  },[]);
+  const failed = useCallback(e => {
+    setStorage({persistent:false,error:e.message});
+    notify(e.message,'error');
+  },[notify]);
+  useEffect(() => {load().catch(failed).finally(() => setLoading(false));},[load,failed]);
+  async function change(path,method,body,propagate=false) {
+    try {
+      await api(path,method,body);
+      await load();
+      notify('تم حفظ التغييرات');
+      return true;
+    } catch (e) {
+      failed(e);
+      if (propagate) throw e;
+      return false;
+    }
+  }
+  const sid = id => '/students/'+encodeURIComponent(id);
+  return {...data,loading,storageState,actions:{
+    saveStudent:f => change(f.id ? sid(f.id) : '/students',f.id ? 'PUT':'POST',f,true),
+    deleteStudent:id => change(sid(id),'DELETE'),
+    logCallToday:id => change(sid(id)+'/contact','PUT',{lastCall:getLocalDateIso()}),
+    addLecture:(id,l) => change(sid(id)+'/lectures','POST',l),
+    deleteLecture:(_,id) => change('/lectures/'+encodeURIComponent(id),'DELETE'),
+    addComment:(_,id,text) => change('/lectures/'+encodeURIComponent(id)+'/comments','POST',{text}),
+    deleteComment:(_,lid,id) => change('/comments/'+encodeURIComponent(id),'DELETE'),
+    addGroup:(stage,name) => change('/groups','POST',{stage,name}),
+    renameGroup:(stage,name,newName) => change('/groups','PUT',{stage,name,newName}),
+    deleteGroup:(stage,name) => change('/groups','DELETE',{stage,name}),
+    importData:obj => change('/restore','POST',obj,true),
+    resetData:() => change('/restore','POST',{students:[],stageGroups:{}}),
+    manualSave:() => load().then(() => notify('تم تحديث البيانات')).catch(failed)
+  }};
+}

@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import { ASSISTANT_ASSIGNABLE_PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '../../config/staticFrontendData.js';
+import { createAssistant, listTeamUsers, updateAssistantPermissions } from '../../services/teamService.js';
+import Icon from '../common/Icon.jsx';
+import Modal from '../common/Modal.jsx';
+import Button from '../common/Button.jsx';
+
+const permissionLabels = {
+  'admin.dashboard.view': 'عرض لوحة الإدارة', 'team.manage': 'إدارة الفريق', 'students.create': 'إضافة الطلاب',
+  'students.update': 'تعديل الطلاب', 'students.delete': 'حذف الطلاب', 'students.contact.update': 'تحديث التواصل',
+  'groups.manage': 'إدارة المجموعات', 'lectures.manage': 'إدارة المحاضرات', 'reports.send': 'تقارير أولياء الأمور',
+  'data.export': 'تصدير البيانات',
+};
+
+const initialForm = { name: '', username: '', password: '', permissions: [...ROLE_PERMISSIONS[ROLES.ASSISTANT]] };
+
+export default function TeamManager({ open, onClose, notify }) {
+  const [users, setUsers] = useState([]);
+  const [form, setForm] = useState(initialForm);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { if (open) listTeamUsers().then(setUsers).catch(e => setError(e.message)); }, [open]);
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setError('');
+  }
+
+  function togglePermission(permission) {
+    if (permission === 'admin.dashboard.view') return;
+    update('permissions', form.permissions.includes(permission)
+      ? form.permissions.filter((item) => item !== permission)
+      : [...form.permissions, permission]);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await createAssistant(form);
+      setUsers(await listTeamUsers());
+      setForm(initialForm);
+      notify?.('تم إنشاء حساب المساعد ويمكنه تسجيل الدخول الآن');
+    } catch (submissionError) {
+      setError(submissionError.message || 'تعذر إنشاء حساب المساعد');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleDeletePermission(user, enabled) {
+    const current = user.permissions || ROLE_PERMISSIONS[ROLES.ASSISTANT];
+    const next = enabled
+      ? [...current, 'students.delete']
+      : current.filter((permission) => permission !== 'students.delete');
+    try {
+      await updateAssistantPermissions(user.id, next);
+      setUsers(await listTeamUsers());
+      notify?.(enabled ? `تم منح ${user.name} صلاحية حذف الطلاب` : `تم إلغاء صلاحية الحذف من ${user.name}`);
+    } catch (permissionError) {
+      notify?.(permissionError.message || 'تعذر تحديث الصلاحية', 'error');
+    }
+  }
+
+  return <Modal open={open} onClose={onClose} title="إدارة المساعدين والصلاحيات" subtitle="إنشاء حسابات المساعدين وتحديد ما يمكنهم الوصول إليه" size="xl" footer={<Button onClick={onClose}>إغلاق</Button>}>
+    <div className="team-manager">
+      <form className="assistant-form" onSubmit={submit}>
+        <h3><Icon name="plus" size={16} /> إضافة مساعد جديد</h3>
+        {error && <div className="form-error span-2">{error}</div>}
+        <label className="field"><span>اسم المساعد *</span><input value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="مثال: محمد أحمد" autoComplete="name" /></label>
+        <label className="field"><span>اسم المستخدم *</span><input dir="ltr" value={form.username} onChange={(event) => update('username', event.target.value)} placeholder="assistant.name" autoComplete="off" /></label>
+        <label className="field span-2"><span>كلمة المرور المؤقتة *</span><input dir="ltr" type="password" value={form.password} onChange={(event) => update('password', event.target.value)} placeholder="8 أحرف على الأقل" autoComplete="new-password" /></label>
+        <fieldset className="assistant-permissions span-2"><legend>صلاحيات المساعد — حذف الطلاب غير مفعّل افتراضياً</legend>{ASSISTANT_ASSIGNABLE_PERMISSIONS.map((permission) => <label key={permission} className={permission === 'students.delete' ? 'assistant-permission--danger' : ''}><input type="checkbox" checked={form.permissions.includes(permission)} disabled={permission === 'admin.dashboard.view'} onChange={() => togglePermission(permission)} /><span>{permissionLabels[permission] || permission}</span></label>)}</fieldset>
+        <div className="form-actions span-2"><Button type="submit" variant="primary" disabled={saving}>{saving ? 'جارٍ الإنشاء...' : 'إنشاء حساب المساعد'}</Button></div>
+      </form>
+      <div className="team-manager__users">{users.map((user) => <article key={user.id}>
+        <header><span><Icon name="user" size={19} /></span><div><h3>{user.name}</h3><small dir="ltr">@{user.username}</small></div><b className={`role-chip role-chip--${user.role}`}>{user.role === ROLES.ROOT ? 'المدرس / Root' : 'مساعد'}</b></header>
+        <div className="permission-list">{(user.permissions || ROLE_PERMISSIONS[user.role]).map((permission) => <span key={permission}><Icon name="check" size={12} />{permissionLabels[permission] || permission}</span>)}</div>
+        {user.role === ROLES.ASSISTANT && <label className="delete-permission-toggle"><input type="checkbox" checked={(user.permissions || []).includes('students.delete')} onChange={(event) => toggleDeletePermission(user, event.target.checked)} /><span><b>السماح بحذف الطلاب</b><small>صلاحية حساسة — تظهر زر الحذف لهذا المساعد فقط</small></span></label>}
+      </article>)}</div>
+    </div>
+  </Modal>;
+}

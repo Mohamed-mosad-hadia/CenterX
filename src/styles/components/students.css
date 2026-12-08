@@ -1,0 +1,62 @@
+.student-card { display: flex; min-width: 0; flex-direction: column; gap: 13px; border: var(--border); border-radius: var(--radius-lg); background: white; padding: 17px; box-shadow: var(--shadow-sm); transition: transform .15s, box-shadow .15s; }
+.student-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.student-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.student-card__head h3 { color: var(--slate-900); font-size: 15px; font-weight: 800; }
+.badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.badge { border-radius: 6px; padding: 2px 7px; font-size: 9px; font-weight: 800; }
+.badge--stage { color: var(--indigo-700); background: var(--indigo-50); }
+.badge--group { border: 1px solid #f3e8ff; color: var(--purple-700); background: var(--purple-50); }
+.status-badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 7px; font-size: 9px; font-weight: 800; }
+.status-badge i, .inline-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status-badge--success { color: var(--emerald-700); background: var(--emerald-50); }
+.status-badge--warning { color: var(--amber-700); background: var(--amber-50); }
+.status-badge--danger { color: var(--rose-700); background: var(--rose-50); }
+.status-badge--neutral { color: var(--slate-600); background: var(--slate-100); }
+.student-card__notes { overflow: hidden; color: var(--slate-500); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.student-card__contact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-block: 1px solid var(--slate-100); padding: 11px 0; }
+.student-card__contact > div { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 5px; }
+.student-card__contact span { color: var(--slate-400); font-size: 9px; }
+.student-card__contact b { overflow: hidden; font-size: 10px; text-align: right; text-overflow: ellipsis; }
+.student-card__contact a { color: var(--slate-400); }
+.student-card__contact a:hover { color: var(--indigo-600); }
+.whatsapp-mark { display: inline-grid; width: 16px; height: 16px; place-items: center; border-radius: 50%; color: white !important; background: var(--emerald-600); font: 800 9px/1 Arial; }
+.student-card__followup { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: var(--radius); background: var(--slate-50); padding: 9px 11px; }
+.student-card__followup span { display: block; color: var(--slate-400); font-size: 9px; }
+.student-card__followup strong { font-size: 11px; }
+.student-card__followup button, .text-button { display: inline-flex; align-items: center; gap: 3px; border: 0; color: var(--indigo-600); background: transparent; padding: 0; font-size: 9px; font-weight: 800; }
+.student-card__followup button:hover, .text-button:hover { color: var(--indigo-700); text-decoration: underline; }
+.lecture-preview { display: grid; gap: 6px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--slate-600); font-size: 10px; font-weight: 800; }
+.section-title strong { border-radius: 999px; color: var(--indigo-700); background: var(--indigo-50); padding: 2px 8px; font-size: 9px; }
+.lecture-preview__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: var(--border); border-radius: 8px; background: var(--slate-50); padding: 6px 8px; }
+.lecture-preview__item span { overflow: hidden; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.lecture-preview__item small { flex: 0 0 auto; color: var(--indigo-600); font-size: 8px; font-weight: 800; }
+.student-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; border-top: 1px solid var(--slate-100); padding-top: 11px; }
+.student-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 8px; color: var(--slate-500); background: var(--slate-50); padding: 7px 4px; font-size: 9px; font-weight: 800; }
+.student-actions button:hover { color: var(--indigo-600); background: var(--indigo-50); }
+.student-actions button.success { color: var(--emerald-700); background: var(--emerald-50); }
+.student-actions button.danger:hover { color: var(--rose-600); background: var(--rose-50); }
+.table-panel { overflow: hidden; border: var(--border); border-radius: var(--radius-lg); background: white; box-shadow: var(--shadow-sm); }
+.table-scroll { overflow-x: auto; }
+.table-panel table { width: 100%; min-width: 1050px; border-collapse: collapse; text-align: right; }
+.table-panel th { color: var(--slate-600); background: var(--slate-50); padding: 13px 15px; font-size: 10px; font-weight: 800; }
+.table-panel td { border-top: 1px solid var(--slate-100); padding: 13px 15px; vertical-align: top; font-size: 11px; }
+.table-panel tbody tr:hover { background: rgb(248 250 252 / 80%); }
+.table-note { display: block; max-width: 260px; overflow: hidden; margin-top: 5px; text-overflow: ellipsis; white-space: nowrap; }
+.contact-line { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.contact-line span { color: var(--slate-400); }
+.inline-status { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 3px; font-size: 10px; font-weight: 800; }
+.inline-status--success { color: var(--emerald-700); }
+.inline-status--warning { color: var(--amber-700); }
+.inline-status--danger { color: var(--rose-700); }
+.inline-status--neutral { color: var(--slate-500); }
+.table-lectures { display: grid; max-width: 340px; gap: 4px; margin-bottom: 5px; }
+.table-lectures > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: var(--border); border-radius: 7px; background: var(--slate-50); padding: 4px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-lectures small { flex: 0 0 auto; color: var(--indigo-600); font-size: 8px; }
+.student-actions--compact { display: flex; border: 0; padding: 0; }
+.student-actions--compact button { width: 30px; height: 30px; padding: 0; }
+@media (max-width: 420px) {
+  .student-card__contact { grid-template-columns: 1fr; }
+  .student-actions button span { display: none; }
+  .student-actions button { min-height: 34px; }
+}

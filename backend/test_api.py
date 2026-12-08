@@ -1,0 +1,62 @@
+import secrets
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event, select
+from alembic.config import Config
+from alembic import command
+from backend import db, auth
+from backend.main import app
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///" + (tmp_path/"test.db").as_posix())
+    event.listen(engine,"connect",db.foreign_keys)
+    monkeypatch.setattr(db,"engine",engine)
+    monkeypatch.setattr(auth,"engine",engine)
+    command.upgrade(Config("alembic.ini"),"head")
+    password = secrets.token_urlsafe(16)
+    with engine.begin() as conn:
+        conn.execute(db.users.insert().values(role="root",username="teacher",name="Teacher",permissions=auth.ROOT,secret=auth.encode(password)))
+    def login(name="teacher"):
+        c = TestClient(app,base_url="https://testserver",headers={"X-Tracker-Request":"1"})
+        response = c.post("/api/login",json={"identifier":name,"password":password})
+        assert response.status_code == 200,response.text
+        return c
+    yield login,password
+    engine.dispose()
+
+def test_roles_and_recovery(site):
+    login,password = site
+    teacher = login()
+    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
+    form = dict(name="Student One",username="one",password=password,stage="First",group="Group")
+    uid = teacher.post("/api/students",json=form).json()["id"]
+    assert teacher.post("/api/students",json=form).status_code == 409
+    assert teacher.post("/api/groups",json={"stage":"First","name":"Group"}).is_success
+    assert teacher.put("/api/groups",json={"stage":"First","name":"Group","newName":"Second"}).is_success
+    lesson = teacher.post(f"/api/students/{uid}/lectures",json={"title":"A","dateStudied":"2026-12-08"}).json()["id"]
+    assert teacher.post(f"/api/lectures/{lesson}/comments",json={"text":"Completed"}).is_success
+    student = login("one")
+    assert student.get("/api/state").status_code == 403
+    dashboard = student.get("/api/dashboard").json()
+    assert dashboard["student"]["id"] == uid
+    assert dashboard["student"]["group"]["name"] == "Second"
+    assert dashboard["summary"]["attendanceRate"] is None and dashboard["progress"]["completedLessons"] == 1
+    assert teacher.post("/api/team",json=dict(name="Helper",username="helper",password=password,permissions=[])).is_success
+    helper = login("helper")
+    assert helper.delete(f"/api/students/{uid}").status_code == 403
+    assert helper.get("/api/backup").status_code == 403
+    hid = helper.get("/api/session").json()["userId"]
+    assert teacher.put(f"/api/team/{hid}",json={"permissions":["students.delete"]}).is_success
+    backup = teacher.get("/api/backup").json()
+    assert helper.delete(f"/api/students/{uid}").is_success
+    assert student.get("/api/dashboard").status_code == 401
+    assert teacher.post("/api/restore",json=backup).is_success
+    assert login("one").get("/api/dashboard").json()["student"]["id"] == uid
+    assert teacher.post("/api/restore",json={"students":backup["students"]*2}).status_code == 409
+    assert len(teacher.get("/api/state").json()["students"]) == 1
+    assert teacher.post("/api/restore",json={"students":[],"stageGroups":{}}).is_success
+    assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{}}
+    assert teacher.post("/api/logout").is_success
+    assert teacher.get("/api/state").status_code == 401
+
