@@ -18,6 +18,7 @@
 .stat-card__icon--success { color: var(--emerald-600); background: var(--emerald-50); }
 .stat-card__icon--danger { color: var(--rose-600); background: var(--rose-50); }
 .stat-card__icon--warning { color: var(--amber-700); background: var(--amber-50); }
+.stat-card > :last-child { min-width: 0; }
 .stat-card span { display: block; overflow: hidden; color: var(--slate-500); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .stat-card strong { display: block; color: var(--slate-800); font-size: 25px; font-weight: 900; }
 .filters-panel { display: grid; grid-template-columns: minmax(230px, 1fr) repeat(4, auto) auto; align-items: end; gap: 12px; border: var(--border); border-radius: var(--radius-lg); margin-bottom: 22px; background: white; padding: 16px; box-shadow: var(--shadow-sm); }

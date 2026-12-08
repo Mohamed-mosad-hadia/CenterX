@@ -29,3 +29,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--indigo-500); box
 .language-bar { display: flex; justify-content: flex-end; padding: 6px 20px; background: white; border-bottom: 1px solid #dbe3ef; }
 .language-bar label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .language-bar select { padding: 4px 8px; border: 1px solid #bac7da; border-radius: 8px; background: white; color: #25345c; }
+
+@media (max-width: 620px) {
+  .language-bar { padding: 4px 10px; }
+  .language-bar label { gap: 6px; font-size: 11px; }
+  .language-bar select { width: auto; min-height: 26px; padding: 1px 5px; border-radius: 6px; }
+}
