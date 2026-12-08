@@ -62,7 +62,12 @@ def test_roles_and_recovery(site):
     assert teacher.put(f"/api/team/{hid}",json={"permissions":["students.delete","payments.manage","lectures.manage"]}).is_success
     assert helper.post(f"/api/students/{uid}/lectures",json={"title":"Today","dateStudied":"2026-12-09","attendance":True,"initialComment":"On time"}).is_success
     assert helper.post(f"/api/students/{uid}/payments",json=payment).is_success
+    assert helper.put(f"/api/lectures/{lesson}/grade", json={"grade": 101}).status_code == 422
+    assert student.put(f"/api/lectures/{lesson}/grade", json={"grade": 90}).status_code == 403
+    assert helper.put(f"/api/lectures/{lesson}/grade", json={"grade": 0}).is_success
     dash = student.get("/api/dashboard").json()
+    assert dash["summary"]["averageGrade"] == 0
+    assert [r["grade"] for r in dash["records"]] == [None, 0]
     assert dash["summary"]["attendanceRate"] == 50
     assert [(r["attendance"],r["notes"]) for r in dash["records"]] == [(True,"On time"),(False,"Completed")]
     assert dash["payments"][0]["amount_minor"] == 15050
@@ -73,6 +78,7 @@ def test_roles_and_recovery(site):
     restored = login("one").get("/api/dashboard").json()
     assert restored["student"]["id"] == uid
     assert restored["summary"]["attendanceRate"] == 50
+    assert restored["summary"]["averageGrade"] == 0
     assert restored["payments"][0]["amount_minor"] == 15050
     assert teacher.post("/api/restore",json={"students":backup["students"]*2}).status_code == 409
     assert len(teacher.get("/api/state").json()["students"]) == 1

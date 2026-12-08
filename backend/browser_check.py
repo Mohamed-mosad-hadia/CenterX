@@ -89,6 +89,12 @@ def run(folder):
                     box.get_by_label("حالة الحضور").select_option(attendance)
                     box.get_by_role("button", name="إضافة المحاضرة").click()
                     expect(helper.locator(".lecture-item").filter(has_text=title)).to_contain_text(note)
+                today = helper.locator(".lecture-item").filter(has_text="حصة اليوم")
+                today.get_by_label("درجة الحصة (من 100)").fill("85")
+                with helper.expect_response(lambda response: response.url.endswith("/grade") and response.request.method == "PUT") as grade:
+                    today.get_by_role("button", name="حفظ الدرجة").click()
+                assert grade.value.ok
+                expect(today.get_by_role("button", name="حفظ الدرجة")).to_be_disabled()
                 helper.get_by_role("button", name="تم والانتهاء").click()
                 card.get_by_role("button", name="الدفعات", exact=True).click()
                 helper.get_by_label("المبلغ بالجنيه").fill("150.50")
@@ -118,6 +124,8 @@ def run(folder):
                 expect(student.get_by_text("شارك في الشرح", exact=True)).to_be_visible()
                 expect(student.get_by_text("غاب عن الشرح", exact=True)).to_be_visible()
                 expect(student.get_by_text("دفعة تجريبية", exact=True)).to_be_visible()
+                expect(student.get_by_role("row").filter(has_text="حصة اليوم")).to_contain_text("٨٥")
+                expect(student.locator(".student-summary-card").filter(has_text="متوسط الدرجات")).to_contain_text("٨٥%")
                 student.get_by_role("button", name="غياب", exact=True).click()
                 expect(student.get_by_text("شارك في الشرح", exact=True)).to_have_count(0)
                 expect(student.get_by_text("غاب عن الشرح", exact=True)).to_be_visible()

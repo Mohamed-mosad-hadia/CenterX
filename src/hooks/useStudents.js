@@ -37,6 +37,7 @@ export function useStudents({notify}) {
     deleteStudent:id => change(sid(id),'DELETE'),
     logCallToday:id => change(sid(id)+'/contact','PUT',{lastCall:getLocalDateIso()}),
     addLecture:(id,l) => change(sid(id)+'/lectures','POST',l),
+    setGrade:(id,grade) => change('/lectures/'+encodeURIComponent(id)+'/grade','PUT',{grade}),
     setAttendance:(id,attendance) => change('/lectures/'+encodeURIComponent(id)+'/attendance','PUT',{attendance}),
     deleteLecture:(_,id) => change('/lectures/'+encodeURIComponent(id),'DELETE'),
     addComment:(_,id,text) => change('/lectures/'+encodeURIComponent(id)+'/comments','POST',{text}),
