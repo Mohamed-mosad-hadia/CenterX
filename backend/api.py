@@ -46,6 +46,7 @@ class Group(BaseModel):
     stage: Name
     name: Name
     newName: Name | None = None
+    plannedLessons: int | None = Field(default=None, ge=1, le=1000)
 
 class Lesson(BaseModel):
     title: Name
@@ -88,6 +89,14 @@ def require_row(conn, table, condition):
         raise HTTPException(404, "السجل غير موجود")
     return row
 
+def group_plans(conn):
+    result = {}
+    query = select(groups).where(groups.c.planned_lessons.is_not(None))
+    for row in conn.execute(query):
+        result.setdefault(row.stage, {})[row.name] = row.planned_lessons
+    return result
+
+
 @api.post("/login")
 def login(data:Login, response:Response, conn=DB):
     user = conn.execute(select(users).where(users.c.username == data.identifier.lower())).mappings().first()
@@ -113,7 +122,7 @@ def logout(request:Request,response:Response,conn=DB):
 
 @api.get("/state")
 def state(conn=DB,user=Depends(require("admin.dashboard.view"))):
-    return {"students":public_students(conn),"stageGroups":group_map(conn)}
+    return {"students":public_students(conn),"stageGroups":group_map(conn),"groupPlans":group_plans(conn)}
 
 @api.get("/export")
 def export(conn=DB,user=Depends(require("data.export"))):
@@ -351,7 +360,7 @@ def remove_note(cid:str,conn=DB,user=Depends(require("lectures.manage"))):
 
 @api.post("/groups")
 def add_group(data:Group,conn=DB,user=Depends(require("groups.manage"))):
-    conn.execute(groups.insert().values(stage=data.stage,name=data.name))
+    conn.execute(groups.insert().values(stage=data.stage,name=data.name,planned_lessons=data.plannedLessons))
 
 @api.put("/groups")
 def rename_group(data:Group,conn=DB,user=Depends(require("groups.manage"))):
@@ -359,7 +368,10 @@ def rename_group(data:Group,conn=DB,user=Depends(require("groups.manage"))):
     require_row(conn,groups,cond)
     if not data.newName:
         raise HTTPException(422,"اسم المجموعة مطلوب")
-    conn.execute(groups.update().where(cond).values(name=data.newName))
+    changes = {"name": data.newName}
+    if "plannedLessons" in data.model_fields_set:
+        changes["planned_lessons"] = data.plannedLessons
+    conn.execute(groups.update().where(cond).values(**changes))
     conn.execute(students.update().where(students.c.stage==data.stage,students.c.group==data.name).values(group=data.newName))
 
 @api.delete("/groups")
@@ -380,11 +392,13 @@ def dashboard(conn=DB,user=Depends(require("student.dashboard.view"))):
                     grade=item.grade, notes="\n".join(notes.get(item.id, []))) for item in lessons]
     marked = [item for item in lessons if item.attendance is not None]
     present = sum(item.attendance is True for item in marked)
+    plan = conn.scalar(select(groups.c.planned_lessons).where(
+        groups.c.stage == row.stage, groups.c.name == row.group))
     paid = student_payments(conn, user.id)
     grades = [item.grade for item in lessons if item.grade is not None]
     return dict(student=dict(id=user.id,name=user.name,phone=row.studentPhone,group={"name":row.group},
                 registrationDate=row.registrationDate), summary=dict(averageGrade=(sum(grades) / len(grades) if grades else None),attendanceRate=(100 * present / len(marked) if marked else None),paidCount=len(paid),totalPayments=len(paid)),
-                progress=dict(completedLessons=sum(item.attendance is not False for item in lessons),totalLessons=None,streakDays=None),
+                progress=dict(completedLessons=sum(item.attendance is not False for item in lessons),totalLessons=plan,streakDays=None),
                 nextSession=None,announcement=None,teacher=dict(name=teacher,whatsappNumber=os.getenv("TRACKER_TEACHER_PHONE","")),
                 records=records,payments=paid)
 
