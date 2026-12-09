@@ -69,6 +69,11 @@ def run(folder):
                 helper = sign_in("helper", 1280)
                 expect(helper.locator(".app-header")).to_be_visible()
                 expect(helper.get_by_role("button", name="إدارة الفريق")).to_have_count(0)
+                state_requests = []
+                helper.on("request", lambda request: state_requests.append(request.url) if request.url.endswith("/api/state") else None)
+                # Wait for dashboard initial loading before counting requests after writes.
+                expect(helper.get_by_text("طالب اختبار المدرس", exact=True).first).to_be_visible()
+                state_requests.clear()
                 add_student(helper, "طالب اختبار المساعد", "learner")
                 helper.get_by_label("بحث", exact=True).fill("طالب اختبار المساعد")
                 expect(helper.locator(".student-card")).to_have_count(1)
@@ -101,6 +106,7 @@ def run(folder):
                 helper.get_by_label("ملاحظة اختيارية").fill("دفعة تجريبية")
                 helper.get_by_role("button", name="تسجيل الدفعة").click()
                 expect(helper.get_by_text(re.compile(r"150\.5.*دفعة تجريبية"))).to_be_visible()
+                assert not state_requests, state_requests
                 helper.reload()
                 helper.get_by_label("بحث", exact=True).fill("طالب اختبار المساعد")
                 helper.locator(".student-card").filter(has_text="طالب اختبار المساعد").get_by_title("تقرير واتساب لولي الأمر").click()

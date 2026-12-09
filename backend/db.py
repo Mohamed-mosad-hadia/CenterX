@@ -23,7 +23,7 @@ users = Table("accounts", schema, key(), Column("username", String, unique=True,
               Column("name", String, nullable=False), Column("role", String, nullable=False),
               Column("secret", String, nullable=False), Column("permissions", JSON, nullable=False))
 sessions = Table("sessions", schema, Column("token", String, primary_key=True),
-                 parent("user_id", "accounts.id"), Column("expires", Integer, nullable=False))
+                 parent("user_id", "accounts.id"), Column("expires", Integer, nullable=False, index=True))
 students = Table("students", schema, Column("id", String, ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
                  *[Column(k, String, nullable=False) for k in
                    ("stage","group","studentPhone","parentPhone","lastCall","notes","registrationDate")])

@@ -1,10 +1,11 @@
 import { t } from '../i18n/language.js';
-import { useCallback,useEffect,useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
 import { api } from '../services/api.js';
 import { formatSaveTime,getLocalDateIso } from '../utils/dateUtils.js';
 
 export function useStudents({notify}) {
   const [data,setData] = useState({students:[],stageGroups:{}});
+  const writeQueue = useRef(Promise.resolve());
   const [loading,setLoading] = useState(true);
   const [storageState,setStorage] = useState({persistent:true});
   const load = useCallback(async () => {
@@ -16,16 +17,39 @@ export function useStudents({notify}) {
     notify(e.message,'error');
   },[notify]);
   useEffect(() => {load().catch(failed).finally(() => setLoading(false));},[load,failed]);
-  async function change(path,method,body,propagate=false) {
+  function change(path, method, body, propagate = false) {
+    const result = writeQueue.current.then(() => save(path, method, body, propagate));
+    writeQueue.current = result.catch(() => {});
+    return result;
+  }
+
+  async function save(path, method, body, propagate) {
+    let result;
     try {
-      await api(path,method,body);
+      result = await api(path, method, body);
     } catch (e) {
       if (propagate) throw e;
       failed(e);
       return false;
     }
     try {
-      await load();
+      if (result?.student) {
+        setData(current => {
+          const exists = current.students.some(student => student.id === result.student.id);
+          const students = exists
+            ? current.students.map(student => student.id === result.student.id ? result.student : student)
+            : [...current.students, result.student];
+          return { ...current, students };
+        });
+      } else if (result?.deletedStudentId) {
+        setData(current => ({
+          ...current,
+          students: current.students.filter(student => student.id !== result.deletedStudentId),
+        }));
+      } else {
+        await load();
+      }
+      setStorage({persistent:true,savedAt:formatSaveTime()});
       notify(t('تم حفظ التغييرات'));
     } catch {
       failed(new Error(t('تم الحفظ، لكن تعذر تحديث القائمة. أعد تحميل الصفحة لرؤية التغييرات.')));

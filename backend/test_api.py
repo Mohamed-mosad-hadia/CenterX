@@ -21,6 +21,7 @@ def site(tmp_path, monkeypatch):
         c = TestClient(app,base_url="https://testserver",headers={"X-Tracker-Request":"1"})
         response = c.post("/api/login",json={"identifier":name,"password":password})
         assert response.status_code == 200,response.text
+        assert all(f'{part};dur=' in response.headers['Server-Timing'] for part in ('account', 'verify', 'session'))
         return c
     yield login,password
     engine.dispose()
@@ -30,7 +31,9 @@ def test_roles_and_recovery(site):
     teacher = login()
     assert teacher.get("/api/state").json() == {"students":[],"stageGroups":{},"groupPlans":{}}
     form = dict(name="Student One",username="one",password=password,stage="First",group="Group")
-    uid = teacher.post("/api/students",json=form).json()["id"]
+    result = teacher.post("/api/students",json=form).json()
+    uid = result["id"]
+    assert result["student"]["id"] == uid and "secret" not in result["student"]
     duplicate = teacher.post("/api/students",json=form)
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"]["field"] == "username"
@@ -62,7 +65,8 @@ def test_roles_and_recovery(site):
     assert student.post(f"/api/students/{uid}/payments",json=payment).status_code == 403
     assert teacher.put(f"/api/team/{hid}",json={"permissions":["students.delete","payments.manage","lectures.manage"]}).is_success
     assert helper.post(f"/api/students/{uid}/lectures",json={"title":"Today","dateStudied":"2026-12-09","attendance":True,"initialComment":"On time"}).is_success
-    assert helper.post(f"/api/students/{uid}/payments",json=payment).is_success
+    recorded = helper.post(f"/api/students/{uid}/payments",json=payment)
+    assert recorded.is_success and recorded.json()["payment"]["amount_minor"] == 15050
     assert helper.put(f"/api/lectures/{lesson}/grade", json={"grade": 101}).status_code == 422
     assert student.put(f"/api/lectures/{lesson}/grade", json={"grade": 90}).status_code == 403
     assert helper.put(f"/api/lectures/{lesson}/grade", json={"grade": 0}).is_success

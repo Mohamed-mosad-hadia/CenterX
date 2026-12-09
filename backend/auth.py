@@ -40,7 +40,10 @@ def connection():
         yield conn
 
 def current(request: Request, conn=Depends(connection)):
-    token = token_key(request.cookies.get("tracker_session",""))
+    cookie = request.cookies.get("tracker_session")
+    if not cookie:
+        raise HTTPException(401, "يرجى تسجيل الدخول")
+    token = token_key(cookie)
     user = conn.execute(select(users).join(sessions).where(sessions.c.token == token,
                         sessions.c.expires > int(time.time()))).mappings().first()
     if not user:
