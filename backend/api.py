@@ -128,9 +128,9 @@ def login(data: Login, response: Response):
     session_values = select(literal(token_key(token)), users.c.id, literal(now + 28800)).where(
         users.c.id == user.id, users.c.secret == user.secret, users.c.username == user.username)
     with db.engine.begin() as conn:
-        inserted = conn.execute(sessions.insert().from_select(
-            ["token", "user_id", "expires"], session_values))
-        if inserted.rowcount != 1:
+        inserted_token = conn.scalar(sessions.insert().from_select(
+            ["token", "user_id", "expires"], session_values).returning(sessions.c.token))
+        if inserted_token is None:
             raise HTTPException(401, "اسم المستخدم أو كلمة المرور غير صحيحة")
         conn.execute(sessions.delete().where(sessions.c.expires <= now))
     committed = time.perf_counter()
