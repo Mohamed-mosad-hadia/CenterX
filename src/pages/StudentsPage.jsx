@@ -24,7 +24,7 @@ import { downloadCsv } from '../services/exportService.js';
 import { api } from '../services/api.js';
 import { hasPermission } from '../services/authService.js';
 
-export default function StudentsPage({ session, onLogout }) {
+export default function StudentsPage({ session, onLogout, languageToggle }) {
   const [toasts, setToasts] = useState([]);
   const notify = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -68,7 +68,7 @@ export default function StudentsPage({ session, onLogout }) {
   }
 
   return <div className="app-shell">
-    <AppHeader storageState={storageState} session={session}
+    <AppHeader languageToggle={languageToggle} storageState={storageState} session={session}
       onAdd={can(PERMISSIONS.CREATE_STUDENT) ? () => setStudentForm({ open: true, id: null }) : undefined}
       onTeam={can(PERMISSIONS.MANAGE_TEAM) ? () => setTeamOpen(true) : undefined}
       onGroups={can(PERMISSIONS.MANAGE_GROUPS) ? () => setGroupsOpen(true) : undefined}

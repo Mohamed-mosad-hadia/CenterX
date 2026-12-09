@@ -17,8 +17,8 @@
 .student-portal__account b { font-size: 11px; }
 .online-dot { display: inline-flex; align-items: center; gap: 5px; color: var(--emerald-700); font-size: 8px; font-weight: 900; }
 .online-dot::before { width: 7px; height: 7px; border: 2px solid #a7f3d0; border-radius: 50%; background: var(--emerald-500); content: ''; animation: student-pulse 2s infinite; }
-.student-portal__account button { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; border: 1px solid #fecdd3; border-radius: 10px; color: var(--rose-600); background: var(--rose-50); padding: 7px 11px; font-size: 10px; font-weight: 800; }
-.student-portal__account button:hover { transform: translateY(-1px); background: #fff1f2; }
+.student-portal__logout { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; border: 1px solid #fecdd3; border-radius: 10px; color: var(--rose-600); background: var(--rose-50); padding: 7px 11px; font-size: 10px; font-weight: 800; }
+.student-portal__logout:hover { transform: translateY(-1px); background: #fff1f2; }
 .student-portal__main { width: min(1180px, calc(100% - 32px)); margin: auto; padding: 28px 0 36px; }
 .student-welcome { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(270px, .75fr); gap: 24px; overflow: hidden; border-radius: 26px; color: white; background: linear-gradient(135deg, #262261, var(--indigo-600) 56%, #818cf8); padding: 30px; box-shadow: 0 20px 50px rgb(49 46 129 / 24%); }
 .student-welcome::before, .student-welcome::after { position: absolute; border: 1px solid rgb(255 255 255 / 13%); border-radius: 50%; content: ''; pointer-events: none; }
@@ -125,7 +125,7 @@
 @media (max-width: 620px) {
   .student-portal__header-inner, .student-portal__main { width: calc(100% - 20px); }
   .student-portal__brand b { font-size: 11px; }
-  .student-portal__account button { width: 36px; justify-content: center; padding: 0; font-size: 0; }
+  .student-portal__logout { width: 36px; justify-content: center; padding: 0; font-size: 0; }
   .student-summary { grid-template-columns: 1fr; gap: 9px; }
   .student-quick-grid { grid-template-columns: 1fr; }
   .teacher-contact-card { grid-column: auto; }
@@ -148,5 +148,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .student-reveal, .online-dot::before { animation: none; }
-  .student-summary-card, .student-quick-grid article, .student-whatsapp-fab, .student-portal__account button { transition: none; }
+  .student-summary-card, .student-quick-grid article, .student-whatsapp-fab, .student-portal__logout { transition: none; }
 }

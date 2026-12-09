@@ -5,7 +5,7 @@ import Button from '../components/common/Button.jsx';
 import Icon from '../components/common/Icon.jsx';
 import { hasLoginErrors, validateLogin } from '../utils/loginValidation.js';
 
-export default function LoginPage({ onLogin }) {
+export default function LoginPage({ onLogin, languageToggle }) {
   const [values, setValues] = useState({ identifier: '', password: '' });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
@@ -52,6 +52,7 @@ export default function LoginPage({ onLogin }) {
 
         <div className="login-panel">
           <div className="login-panel__content">
+            <div className="login-language">{languageToggle}</div>
             <header className="login-heading">
               <span className="login-heading__eyebrow">{t("Welcome back")}</span>
               <h1>{t("Account Login")}</h1>

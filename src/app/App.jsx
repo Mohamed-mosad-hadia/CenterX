@@ -1,3 +1,4 @@
+import LanguageToggle from '../components/common/LanguageToggle.jsx';
 import { t } from '../i18n/language.js';
 import { useEffect,useState } from 'react';
 import LoginPage from '../pages/LoginPage.jsx';
@@ -14,8 +15,8 @@ export default function App() {
   document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
   document.title = lang === 'en' ? 'CenterX | Student Tracking' : 'نظام متابعة الطلاب والمجموعات والمحاضرات';
 
-  function changeLanguage(event) {
-    const choice = event.target.value;
+  function changeLanguage() {
+    const choice = lang === 'en' ? 'ar' : 'en';
     setLang(choice);
     try { localStorage.setItem('centerx-language', choice); } catch { /* Session preference still works. */ }
   }
@@ -34,29 +35,19 @@ export default function App() {
   async function logout() {
     try { await clearSession(); setSession(null); } catch { setError("تعذر تسجيل الخروج"); }
   }
+  const languageToggle = <LanguageToggle lang={lang} onToggle={changeLanguage} />;
   let screen;
   if (error) {
     screen = <main role="alert">{t(error)} <button onClick={() => location.reload()}>{t("إعادة المحاولة")}</button></main>;
   } else if (session === undefined) {
     screen = <main>{t("جارٍ التحقق من الجلسة…")}</main>;
   } else if (!session) {
-    screen = <LoginPage onLogin={async data => setSession(await authenticateUser(data))} />;
+    screen = <LoginPage languageToggle={languageToggle} onLogin={async data => setSession(await authenticateUser(data))} />;
   } else if (session.role === 'student') {
-    screen = <StudentDashboardPage session={session} onLogout={logout} />;
+    screen = <StudentDashboardPage languageToggle={languageToggle} session={session} onLogout={logout} />;
   } else {
-    screen = <StudentsPage session={session} onLogout={logout} />;
+    screen = <StudentsPage languageToggle={languageToggle} session={session} onLogout={logout} />;
   }
 
-  return <>
-    <div className="language-bar">
-      <label><span>{lang === 'en' ? 'Language' : 'اللغة'}</span>
-        <select value={lang} onChange={changeLanguage}>
-          <option value="ar" lang="ar">العربية</option>
-          <option value="en" lang="en">English</option>
-        </select>
-      </label>
-    </div>
-    {screen}
-  </>;
-
+  return screen;
 }

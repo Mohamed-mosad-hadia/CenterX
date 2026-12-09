@@ -4,14 +4,14 @@ import Icon from '../components/common/Icon.jsx';
 import { useStudentDashboard } from '../hooks/useStudentDashboard.js';
 import { getWhatsAppUrl } from '../utils/phoneUtils.js';
 
-export default function StudentDashboardPage({ session, onLogout, data: providedData }) {
+export default function StudentDashboardPage({ session, onLogout, languageToggle, data: providedData }) {
   const dashboard = useStudentDashboard(session);
   if (!providedData && dashboard.loading) return <StudentPortalState text={t("جارٍ تحميل لوحة الطالب…")} />;
   if (!providedData && !dashboard.data) return <StudentPortalState text={dashboard.error || t("تعذر التحميل")} tone="error" />;
-  return <Dashboard data={providedData || dashboard.data} session={session} onLogout={onLogout}/>;
+  return <Dashboard data={providedData || dashboard.data} session={session} onLogout={onLogout} languageToggle={languageToggle}/>;
 }
 
-function Dashboard({data,session,onLogout}) {
+function Dashboard({data,session,onLogout,languageToggle}) {
   const { student, summary, progress, teacher, records, payments } = data;
   // Restore this line with the quick cards below.
   // const { nextSession, announcement } = data;
@@ -26,7 +26,7 @@ function Dashboard({data,session,onLogout}) {
     <header className="student-portal__header"><div className="student-portal__header-inner">
       <div className="student-portal__brand"><span><Icon name="book" size={24} /></span><div><b>{t("مركز د/ الجرايحي التعليمي")}</b><small>{t("لوحة متابعة الطالب")}</small></div></div>
       <nav className="student-portal__nav" aria-label={t("التنقل السريع")}><a href="#overview">{t("نظرة عامة")}</a><a href="#performance">{t("الأداء")}</a><a href="#payments">{t("الدفعات")}</a></nav>
-      <div className="student-portal__account"><span className="online-dot">{t("متصل")}</span><div><b>{session.displayName || student.name}</b><small>{t("حساب طالب")}</small></div><button type="button" onClick={onLogout}><Icon name="logOut" size={17} />{t("تسجيل الخروج")}</button></div>
+      <div className="student-portal__account"><span className="online-dot">{t("متصل")}</span><div><b>{session.displayName || student.name}</b><small>{t("حساب طالب")}</small></div>{languageToggle}<button className="student-portal__logout" type="button" onClick={onLogout}><Icon name="logOut" size={17} />{t("تسجيل الخروج")}</button></div>
     </div></header>
 
     <main className="student-portal__main" id="overview">

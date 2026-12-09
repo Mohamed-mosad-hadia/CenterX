@@ -26,12 +26,12 @@ input, select, textarea { width: 100%; min-height: 42px; border: var(--border); 
 textarea { resize: vertical; line-height: 1.7; }
 input:focus, select:focus, textarea:focus { border-color: var(--indigo-500); box-shadow: 0 0 0 3px rgb(99 102 241 / 14%); }
 
-.language-bar { display: flex; justify-content: flex-end; padding: 6px 20px; background: white; border-bottom: 1px solid #dbe3ef; }
-.language-bar label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.language-bar select { padding: 4px 8px; border: 1px solid #bac7da; border-radius: 8px; background: white; color: #25345c; }
+.language-toggle { display: inline-grid; flex: 0 0 auto; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+.language-toggle:hover { border-color: var(--indigo-500); background: var(--indigo-50); }
+.language-toggle:focus-visible { outline: 2px solid var(--indigo-500); outline-offset: 2px; }
+.language-toggle img { display: block; object-fit: contain; }
+.login-language { display: flex; justify-content: flex-end; margin-block-end: 8px; }
 
 @media (max-width: 620px) {
-  .language-bar { padding: 4px 10px; }
-  .language-bar label { gap: 6px; font-size: 11px; }
-  .language-bar select { width: auto; min-height: 26px; padding: 1px 5px; border-radius: 6px; }
+  .brand > .language-toggle { margin-inline-start: auto; }
 }
