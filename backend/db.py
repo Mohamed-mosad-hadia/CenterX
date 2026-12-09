@@ -3,13 +3,26 @@ from pathlib import Path
 from uuid import uuid4
 from sqlalchemy import (create_engine, event, MetaData, Table, Column, String,
                         Integer, Boolean, JSON, ForeignKey, UniqueConstraint)
+from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
-path = Path(os.environ.get("TRACKER_DB", Path(__file__).with_name("tracker.sqlite3"))).resolve()
-engine = create_engine("sqlite:///" + path.as_posix(), connect_args={"timeout": 10})
+database_url = os.getenv("DATABASE_URL")
+if database_url:
+    url = make_url(database_url)
+    if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"}:
+        raise RuntimeError("DATABASE_URL must point to PostgreSQL")
+    engine = create_engine(url.set(drivername="postgresql+psycopg"), poolclass=NullPool)
+else:
+    if os.getenv("VERCEL") == "1" and os.getenv("VERCEL_ENV") != "development":
+        raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deploying to Vercel")
+    path = Path(os.environ.get("TRACKER_DB", Path(__file__).with_name("tracker.sqlite3"))).resolve()
+    engine = create_engine("sqlite:///" + path.as_posix(), connect_args={"timeout": 10})
 
-@event.listens_for(engine, "connect")
 def foreign_keys(connection, _):
     connection.execute("PRAGMA foreign_keys=ON")
+
+if engine.dialect.name == "sqlite":
+    event.listen(engine, "connect", foreign_keys)
 
 schema = MetaData()
 
