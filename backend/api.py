@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import secrets
@@ -8,13 +9,15 @@ from typing import Annotated
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import literal, select
+from . import db
 from .auth import (ASSISTANT, connection, current, encode, require, session_view,
                    token_key, username, verify)
 from .db import users, sessions, students, groups, lectures, comments, payments
 
 api = APIRouter(prefix="/api")
 DB = Depends(connection)
+logger = logging.getLogger("uvicorn.error")
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Password = Annotated[str, Field(max_length=128)]
 
@@ -58,24 +61,36 @@ class Lesson(BaseModel):
 class Note(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
 
-def public_students(conn):
+def public_students(conn, student_id=None):
     result = {}
     query = select(students, users.c.name, users.c.username).join(users)
+    if student_id is not None:
+        query = query.where(students.c.id == student_id)
     for row in conn.execute(query).mappings():
         item = dict(row)
         item["credentials"] = {"username":item.pop("username")}
         item["lectures"] = []
         result[item["id"]] = item
     lessons = {}
-    for row in conn.execute(select(lectures)).mappings():
+    lesson_query = select(lectures)
+    if student_id is not None:
+        lesson_query = lesson_query.where(lectures.c.student_id == student_id)
+    for row in conn.execute(lesson_query).mappings():
         item = dict(row)
         result[item.pop("student_id")]["lectures"].append(item)
         item["comments"] = []
         lessons[item["id"]] = item
-    for row in conn.execute(select(comments)).mappings():
+    note_query = select(comments)
+    if student_id is not None:
+        note_query = note_query.join(lectures).where(lectures.c.student_id == student_id)
+    for row in conn.execute(note_query).mappings():
         item = dict(row)
         lessons[item.pop("lecture_id")]["comments"].append(item)
     return list(result.values())
+
+
+def changed_student(conn, uid):
+    return public_students(conn, uid)[0]
 
 def group_map(conn):
     result = {}
@@ -98,16 +113,34 @@ def group_plans(conn):
 
 
 @api.post("/login")
-def login(data:Login, response:Response, conn=DB):
-    user = conn.execute(select(users).where(users.c.username == data.identifier.lower())).mappings().first()
-    if not user or not verify(data.password,user.secret):
-        raise HTTPException(401,"اسم المستخدم أو كلمة المرور غير صحيحة")
+def login(data: Login, response: Response):
+    start = time.perf_counter()
+    with db.engine.connect() as conn:
+        user = conn.execute(select(users).where(users.c.username == data.identifier.lower())).mappings().first()
+    looked_up = time.perf_counter()
+    if not user or not verify(data.password, user.secret):
+        raise HTTPException(401, "اسم المستخدم أو كلمة المرور غير صحيحة")
+    verified = time.perf_counter()
+
     token = secrets.token_urlsafe(32)
     now = int(time.time())
-    conn.execute(sessions.delete().where(sessions.c.expires <= now))
-    conn.execute(sessions.insert().values(token=token_key(token),user_id=user.id,expires=now+28800))
-    response.set_cookie("tracker_session",token,httponly=True,secure=os.getenv("TRACKER_LOCAL_HTTP")!="1",
-                        samesite="strict",max_age=28800)
+    # Verify the account still has the same credentials when writing the session.
+    session_values = select(literal(token_key(token)), users.c.id, literal(now + 28800)).where(
+        users.c.id == user.id, users.c.secret == user.secret, users.c.username == user.username)
+    with db.engine.begin() as conn:
+        inserted = conn.execute(sessions.insert().from_select(
+            ["token", "user_id", "expires"], session_values))
+        if inserted.rowcount != 1:
+            raise HTTPException(401, "اسم المستخدم أو كلمة المرور غير صحيحة")
+        conn.execute(sessions.delete().where(sessions.c.expires <= now))
+    committed = time.perf_counter()
+    timings = (1000 * (looked_up - start), 1000 * (verified - looked_up), 1000 * (committed - verified))
+    response.headers["Server-Timing"] = ", ".join(
+        f"{name};dur={value:.1f}" for name, value in zip(("account", "verify", "session"), timings))
+    if committed - start >= 1:
+        logger.warning("Slow login: account %.1f ms, verify %.1f ms, session %.1f ms", *timings)
+    response.set_cookie("tracker_session", token, httponly=True, secure=os.getenv("TRACKER_LOCAL_HTTP") != "1",
+                        samesite="strict", max_age=28800)
     return session_view(user)
 
 @api.get("/session")
@@ -258,7 +291,7 @@ def save_profile(conn,data,uid,actor,creating):
             conn.execute(lectures.delete().where(lectures.c.id==item.id))
     for title in titles:
         conn.execute(lectures.insert().values(student_id=uid,title=title,dateStudied=data.lastCall or date.today().isoformat()))
-    return {"id":uid}
+    return {"id":uid, "student":changed_student(conn, uid)}
 
 @api.post("/students")
 def add(data:Profile,conn=DB,user=Depends(require("students.create"))):
@@ -272,7 +305,7 @@ def edit(uid:str,data:Profile,conn=DB,user=Depends(require("students.update"))):
 def remove(uid:str,conn=DB,user=Depends(require("students.delete"))):
     require_row(conn,students,students.c.id==uid)
     conn.execute(users.delete().where(users.c.id==uid))
-    return {"ok":True}
+    return {"ok":True, "deletedStudentId":uid}
 
 class Contact(BaseModel):
     lastCall: date
@@ -281,7 +314,7 @@ class Contact(BaseModel):
 def contact(uid:str,data:Contact,conn=DB,user=Depends(require("students.contact.update"))):
     require_row(conn,students,students.c.id==uid)
     conn.execute(students.update().where(students.c.id==uid).values(lastCall=data.lastCall.isoformat()))
-    return {"ok":True}
+    return {"ok":True, "student":changed_student(conn, uid)}
 
 def put_comment(conn,lid,text):
     conn.execute(comments.insert().values(lecture_id=lid,text=text,date=datetime.now(timezone.utc).isoformat(timespec="minutes")))
@@ -293,7 +326,7 @@ def lesson(uid:str,data:Lesson,conn=DB,user=Depends(require("lectures.manage")))
     conn.execute(lectures.insert().values(id=lid,student_id=uid,title=data.title,dateStudied=data.dateStudied.isoformat(), attendance=data.attendance, grade=data.grade))
     if data.initialComment.strip():
         put_comment(conn,lid,data.initialComment.strip())
-    return {"id":lid}
+    return {"id":lid, "student":changed_student(conn, uid)}
 
 class Attendance(BaseModel):
     attendance: bool | None
@@ -302,9 +335,9 @@ class Attendance(BaseModel):
 @api.put("/lectures/{lid}/attendance")
 def update_attendance(lid: str, data: Attendance, conn=DB, user=Depends(require("lectures.manage"))):
     condition = lectures.c.id == lid
-    require_row(conn, lectures, condition)
+    row = require_row(conn, lectures, condition)
     conn.execute(lectures.update().where(condition).values(attendance=data.attendance))
-    return {"ok": True}
+    return {"ok": True, "student":changed_student(conn, row.student_id)}
 
 
 class Payment(BaseModel):
@@ -322,9 +355,10 @@ def list_payments(uid: str, conn=DB, user=Depends(require("payments.manage"))):
 @api.post("/students/{uid}/payments")
 def add_payment(uid: str, data: Payment, conn=DB, user=Depends(require("payments.manage"))):
     require_row(conn, students, students.c.id == uid)
-    conn.execute(payments.insert().values(student_id=uid, date=data.date.isoformat(),
-                 amount_minor=int(data.amount * 100), notes=data.notes.strip()))
-    return {"ok": True}
+    payment = dict(id=uuid4().hex, date=data.date.isoformat(),
+                   amount_minor=int(data.amount * 100), notes=data.notes.strip())
+    conn.execute(payments.insert().values(student_id=uid, **payment))
+    return {"ok": True, "payment":payment}
 
 
 def student_payments(conn, uid):
@@ -340,23 +374,29 @@ class Grade(BaseModel):
 @api.put("/lectures/{lid}/grade")
 def update_grade(lid: str, data: Grade, conn=DB, user=Depends(require("lectures.manage"))):
     condition = lectures.c.id == lid
-    require_row(conn, lectures, condition)
+    row = require_row(conn, lectures, condition)
     conn.execute(lectures.update().where(condition).values(grade=data.grade))
-    return {"ok": True}
+    return {"ok": True, "student":changed_student(conn, row.student_id)}
 
 
 @api.delete("/lectures/{lid}")
 def remove_lesson(lid:str,conn=DB,user=Depends(require("lectures.manage"))):
+    row = require_row(conn, lectures, lectures.c.id == lid)
     conn.execute(lectures.delete().where(lectures.c.id==lid))
+    return {"student":changed_student(conn, row.student_id)}
 
 @api.post("/lectures/{lid}/comments")
 def add_note(lid:str,data:Note,conn=DB,user=Depends(require("lectures.manage"))):
-    require_row(conn,lectures,lectures.c.id==lid)
+    row = require_row(conn,lectures,lectures.c.id==lid)
     put_comment(conn,lid,data.text)
+    return {"student":changed_student(conn, row.student_id)}
 
 @api.delete("/comments/{cid}")
 def remove_note(cid:str,conn=DB,user=Depends(require("lectures.manage"))):
+    note = require_row(conn, comments, comments.c.id == cid)
+    row = require_row(conn, lectures, lectures.c.id == note.lecture_id)
     conn.execute(comments.delete().where(comments.c.id==cid))
+    return {"student":changed_student(conn, row.student_id)}
 
 @api.post("/groups")
 def add_group(data:Group,conn=DB,user=Depends(require("groups.manage"))):
