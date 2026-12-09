@@ -5,6 +5,7 @@ dist/
 .npm-cache/
 
 .venv/
+.vercel/
 __pycache__/
 *.sqlite3*
 .pytest_cache/
